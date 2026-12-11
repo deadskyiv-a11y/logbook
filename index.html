@@ -1,13 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="v2">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Log" />
-  <meta name="theme-color" content="#f6f4ef" />
+  <meta name="theme-color" content="#ffffff" />
   <title>Log</title>
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/x-icon" href="favicon/favicon.ico" />
   <link rel="icon" type="image/png" sizes="16x16" href="favicon/favicon-16.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="favicon/favicon-32.png" />
@@ -17,596 +19,389 @@
   <link rel="icon" type="image/png" sizes="512x512" href="favicon/favicon-512.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.24.4/babel.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    // Resolve and apply the theme before first paint, so a dark load never flashes light.
-    try {
-      var pref = localStorage.getItem("log-theme") || "auto";
-      var dark = pref === "dark" || (pref === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
-      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
-    } catch (e) {}
-    window.addEventListener('error', function() {
-      var root = document.getElementById('root');
-      if (!root.hasChildNodes()) {
-        root.innerHTML = '<p style="padding:40px;font-family:Georgia,serif;font-size:15px;color:#6e6e73">Something went wrong loading the app.<br>Please reload the page.</p>';
-      }
-    });
+    // Apply the saved theme before first paint, so a dark load never flashes white.
+    try { var m = localStorage.getItem("log-theme"); if (m === "light" || m === "dark") document.documentElement.setAttribute("data-mode", m); } catch (e) {}
   </script>
   <style>
-    /* ══════════════════════════  Design tokens  ══════════════════════════
-       The ground is the only thing the theme switches. Post bands carry their
-       own colour and text colour from the Pantone table in JS, injected as
-       --band / --band-ink, so they look identical on paper or on black.
+:root{color-scheme:light;--bg:#ffffff;--ink:#0e0e10;--faint:#6e6e73;--rule:#e6e6e9;--quiet:#f3f3f4;--danger:#c0392b;--sea:#dbe6ed;--land:#ffffff;--near:#efeff1;--edge:#c9d2d8;--serif:'Instrument Serif',Georgia,serif;--ui:'Be Vietnam Pro',system-ui,-apple-system,sans-serif;--pad:clamp(16px,4vw,48px);--hh:56px;--bh:64px;--measure:70ch}
+/* Plain values, no light-dark(), so older Safari switches too. The app's own data-mode beats the viewer's data-theme and the system setting. */
+@media (prefers-color-scheme:dark){html:not([data-mode=light]){color-scheme:dark!important;--bg:#0e0e10;--ink:#ffffff;--faint:#8a8a90;--rule:#26262a;--quiet:#1b1b1f;--danger:#ff6f61;--sea:#121820;--land:#26262b;--near:#1c1c20;--edge:#3a3f45}}
+html[data-mode=dark]{color-scheme:dark!important;--bg:#0e0e10;--ink:#ffffff;--faint:#8a8a90;--rule:#26262a;--quiet:#1b1b1f;--danger:#ff6f61;--sea:#121820;--land:#26262b;--near:#1c1c20;--edge:#3a3f45}
+html[data-mode=light]{color-scheme:light!important;--bg:#ffffff;--ink:#0e0e10;--faint:#6e6e73;--rule:#e6e6e9;--quiet:#f3f3f4;--danger:#c0392b;--sea:#dbe6ed;--land:#ffffff;--near:#efeff1;--edge:#c9d2d8}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--ui);overflow-x:clip;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-user-select:none;user-select:none}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+.hdr{position:sticky;top:0;z-index:10;height:var(--hh);display:flex;align-items:center;justify-content:space-between;padding:0 var(--pad);background:var(--bg);border-bottom:1px solid var(--rule)}
+.brand{display:flex;align-items:baseline;gap:12px}
+.word{font-family:var(--serif);font-style:italic;font-size:30px;line-height:1}
+.clock{font-size:12px;font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums}
+.ib{width:40px;height:40px;border-radius:50%;border:0;background:none;display:flex;align-items:center;justify-content:center}
+.ib:hover{background:var(--quiet)}
+main{padding-bottom:calc(var(--bh) + 24px + env(safe-area-inset-bottom))}
+.view{display:none}.view.on{display:block}
+.day{position:sticky;top:var(--hh);z-index:3;background:var(--bg);display:flex;align-items:flex-end;gap:12px;padding:18px var(--pad) 10px}
+.day .n{font-size:40px;font-weight:500;line-height:.8;letter-spacing:-.04em;min-width:1.15em;font-variant-numeric:tabular-nums}
+.day .w{display:flex;flex-direction:column;gap:2px}
+.day .w b{font-size:14px;font-weight:600;line-height:1.1}.day .w span{font-size:12px;color:var(--faint);line-height:1.1}
+.day .c{margin-left:auto;font-size:12px;color:var(--faint)}
+.post{position:relative;overflow:hidden;background:var(--quiet)}
+.acts{position:absolute;inset:0;display:flex;justify-content:space-between}
+.acts button{border:0;width:50%;display:flex;align-items:center;font-weight:600;font-size:13px;gap:8px;padding:0 22px}
+.a-edit{background:var(--ink);color:var(--bg);justify-content:flex-start}
+.a-del{background:var(--danger);color:#fff;justify-content:flex-end}
+.slide{position:relative;background:var(--pb);color:var(--pi);touch-action:pan-y;cursor:pointer;-webkit-user-select:none;user-select:none;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.slide.drag{transition:none}
+.in{display:grid;grid-template-columns:44px minmax(0,var(--measure));column-gap:10px;padding:16px var(--pad) 14px}
+.t{font-size:12px;font-weight:500;opacity:.78;padding-top:5px;font-variant-numeric:tabular-nums}
+.x{font-family:var(--serif);font-size:19px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+/* Linked words: Instrument Serif's own italic. */
+.lk{font-weight:400;font-style:italic;cursor:pointer}
+.lk:hover{opacity:.75}
+.x mark{background:var(--pi);color:var(--pb);padding:0 2px;border-radius:2px}
+.m{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:12px;font-weight:500;margin-top:8px;opacity:.88}
+.m span{display:inline-flex;align-items:center;gap:5px}
+.post.gone{transition:height .3s ease,opacity .2s;opacity:0}
+.otd{background:var(--quiet)}
+.otd button.tg{width:100%;display:flex;justify-content:space-between;align-items:center;border:0;background:none;padding:14px var(--pad);font-weight:600;font-size:13px}
+.otd button.tg span{display:inline-flex;align-items:center;gap:8px}
+.otd .lst{padding:0 var(--pad) 10px;display:none}.otd.open .lst{display:block}
+.otd .row{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--rule)}
+.otd .row small{font-size:12px;color:var(--faint);flex:0 0 64px;padding-top:2px}
+.otd .row div{font-family:var(--serif);font-size:17px;line-height:1.4}
+.otd .chev{transition:transform .2s}.otd.open .chev{transform:rotate(180deg)}
+.sk{height:96px;background:linear-gradient(90deg,var(--quiet) 0 40%,color-mix(in srgb,var(--quiet) 50%,var(--rule)) 50%,var(--quiet) 60% 100%);background-size:300% 100%;animation:sh 1.2s linear infinite;border-bottom:2px solid var(--bg)}
+.skd{height:58px;margin:0 var(--pad);display:flex;align-items:flex-end;padding-bottom:10px}
+.skd i{display:block;width:120px;height:14px;border-radius:4px;background:var(--quiet)}
+@keyframes sh{from{background-position:100% 0}to{background-position:0 0}}
+.toast{position:fixed;left:50%;bottom:calc(var(--bh) + 16px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-size:13px;font-weight:500;display:flex;gap:16px;align-items:center;z-index:50;transition:.25s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{border:0;background:none;font-weight:600;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.hint{font-size:12px;color:var(--faint);padding:12px var(--pad) 0}
+.cal{padding:20px var(--pad);max-width:760px}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.cal-h h2{font-family:var(--serif);font-weight:400;font-size:34px;line-height:1}
+.cal-h div{display:flex;gap:8px}
+.rb{width:42px;height:42px;border-radius:50%;border:1px solid var(--rule);background:none;display:flex;align-items:center;justify-content:center}
+.rb:hover{border-color:var(--ink)}
+.dow,.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px 6px}
+.dow span{font-size:11px;font-weight:500;color:var(--faint);text-align:center;margin-bottom:6px}
+.cc{border:0;background:none;display:flex;flex-direction:column;gap:4px;padding:0}
+.cc .nn{font-size:12px;color:var(--faint);text-align:center;font-variant-numeric:tabular-nums}
+.cc.has .nn{color:var(--ink);font-weight:500}
+.cc.today .nn{align-self:center;background:var(--ink);color:var(--bg);border-radius:999px;padding:0 6px;font-weight:600}
+.sw{height:36px;border-radius:6px;background:var(--quiet);overflow:hidden;display:flex;flex-direction:column}
+.sw i{flex:1}
+.cc:disabled{cursor:default}
+.cf{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:20px}
+.yr{padding:24px var(--pad) 8px}
+.yr h2{font-family:var(--serif);font-weight:400;font-size:clamp(34px,7vw,52px);line-height:1.05}
+.yr p{color:var(--faint);font-size:13px;margin-top:6px}
+.poster{padding:8px var(--pad) 20px;display:grid;gap:5px}
+.mr{display:grid;grid-template-columns:34px repeat(31,minmax(0,1fr));gap:2px;align-items:stretch}
+.mr b{font-size:11px;font-weight:500;color:var(--faint);align-self:center}
+.yc{border:0;padding:0;height:clamp(26px,5vw,44px);display:flex;flex-direction:column;background:var(--quiet);border-radius:2px;overflow:hidden}
+.yc i{flex:1}
+.yc.none{background:transparent;pointer-events:none}
+.yc:not(:disabled):hover{outline:2px solid var(--ink);outline-offset:1px}
+.yc.future{opacity:.35}
+.ylg{display:flex;justify-content:space-between;padding:0 var(--pad);font-size:12px;color:var(--faint)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(var(--bh) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--bg);border-top:1px solid var(--rule);display:flex;justify-content:center}
+.bar .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;max-width:560px;align-items:center}
+.bi{border:0;background:none;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;font-weight:500;color:var(--faint)}
+.bi.on{color:var(--ink)}
+.plus{justify-self:center;width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;transition:transform .15s}
+.plus:active{transform:scale(.93)}
+.ov{position:fixed;inset:0;z-index:30;display:none;overflow:auto;background:var(--pb);color:var(--pi);overscroll-behavior:contain}
+.ov .top{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:12px var(--pad);background:var(--pb);z-index:2}
+.pill{white-space:nowrap;flex-shrink:0;border:1px solid color-mix(in srgb,currentColor 45%,transparent);background:none;color:inherit;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px;min-height:40px;display:inline-flex;align-items:center;gap:6px}
+.cname{font-size:12px;font-weight:500;display:inline-flex;align-items:center;gap:6px;opacity:.85}
+.cname i{width:10px;height:10px;border-radius:50%;background:var(--pb);box-shadow:inset 0 0 0 1.5px currentColor}
+.ov .body{padding:4px var(--pad) 60px;max-width:calc(var(--measure) + 2 * var(--pad))}
+.dd{font-size:12px;font-weight:500;opacity:.8}
+.dx{font-family:var(--serif);font-size:28px;line-height:1.3;margin-top:10px;white-space:pre-wrap}
+.dm{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;font-weight:500;margin-top:14px;opacity:.9}
+.dm span{display:inline-flex;align-items:center;gap:5px}
+.gal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:24px}
+.gal img{width:100%;height:100%;display:block;border-radius:4px;cursor:zoom-in;object-fit:cover;aspect-ratio:1}
+.gal.one{grid-template-columns:1fr}.gal.one img{aspect-ratio:auto;height:auto}
+.gal.odd img:first-child{grid-column:span 2;aspect-ratio:16/10}
+.map{margin-top:24px;border-radius:4px;overflow:hidden;border:1px solid color-mix(in srgb,currentColor 25%,transparent)}
+.map figcaption{font-size:12px;padding:8px 10px;opacity:.8;display:flex;justify-content:space-between;gap:10px}
+.map a{color:inherit}
+.dact{display:flex;gap:10px;margin-top:28px}
+.solid{border:0;border-radius:999px;background:var(--pi);color:var(--pb);font-weight:600;padding:14px 22px;min-height:48px}
+.lb{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;cursor:zoom-out}
+.lb img{max-width:96vw;max-height:92vh}
+#compose .body{padding-top:8px}
+.ta{width:100%;border:0;background:none;outline:none;resize:none;font-family:var(--serif);font-size:26px;line-height:1.3;min-height:180px;border-bottom:1px solid color-mix(in srgb,currentColor 35%,transparent);padding-bottom:14px;margin-top:14px;caret-color:currentColor}
+.ta::placeholder,.fld::placeholder{color:inherit;opacity:.5}
+.fld{width:100%;border:0;background:none;outline:none;border-bottom:1px solid color-mix(in srgb,currentColor 30%,transparent);padding:10px 0;font-size:16px}
+.fld:focus,.ta:focus{border-bottom-color:currentColor}
+.lrow{display:flex;gap:10px;align-items:center;margin-top:18px}
+.lab2{font-size:11px;font-weight:600;letter-spacing:.04em;opacity:.75;margin-top:22px;display:block}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumbs div{position:relative}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:4px;display:block}
+.thumbs button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--pi);color:var(--pb);font-size:13px;line-height:1}
+.addp{display:inline-flex}
+.addp input{display:none}
+.draft{font-size:12px;font-weight:500;opacity:.8;margin-top:8px;min-height:18px}
+.go{width:100%;margin-top:28px}
+.go:disabled{opacity:.4;cursor:default}
+.sizeinfo{font-size:12px;opacity:.75;margin-top:6px}
+.ss{position:fixed;inset:0;z-index:40;background:var(--bg);color:var(--ink);transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;visibility:hidden}
+.ss.on{transform:none;visibility:visible}
+.ss .sh{display:flex;gap:10px;align-items:center;padding:12px var(--pad);border-bottom:1px solid var(--rule)}
+.ss input{flex:1;border:0;outline:none;background:var(--quiet);border-radius:12px;padding:12px 14px;font-size:16px}
+.ss .chips{display:flex;gap:8px;flex-wrap:wrap;padding:12px var(--pad);border-bottom:1px solid var(--rule)}
+.chip{border:1px solid var(--rule);background:none;border-radius:999px;padding:8px 13px;font-size:12.5px;font-weight:500}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ss .res{flex:1;overflow:auto}
+.ss .cnt{font-size:12px;color:var(--faint);padding:10px var(--pad)}
+.ss .res .slide{cursor:pointer}
+.ss .res .dl{font-size:11px;font-weight:600;opacity:.75;margin-bottom:2px}
+.ss .empty{padding:40px var(--pad);color:var(--faint);font-family:var(--serif);font-size:20px}
+.tsw{padding:16px var(--pad) 0}
+.seg2{display:inline-flex;border:1px solid var(--rule);border-radius:999px;padding:3px}
+.seg2 button{border:0;background:none;border-radius:999px;padding:8px 18px;font-weight:500;font-size:13px;color:var(--faint);min-height:38px}
+.seg2 button.on{background:var(--ink);color:var(--bg)}
+.pl-h{padding:20px var(--pad) 8px}
+.pl-h h2{font-family:var(--serif);font-weight:400;font-size:clamp(34px,7vw,52px);line-height:1.05}
+.pl-h p{color:var(--faint);font-size:13px;margin-top:6px}
+.pmap{margin:12px var(--pad) 4px;border-radius:6px;overflow:hidden;position:relative;height:clamp(340px,52vh,560px);background:var(--sea);border:1px solid var(--rule);z-index:0;isolation:isolate}
+.pnote{font-size:11px;color:var(--faint);padding:0 var(--pad)}
+.ptools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:16px var(--pad) 8px}
+.town{position:sticky;top:var(--hh);z-index:2;background:var(--bg);padding:16px var(--pad) 8px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--rule)}
+.town b{font-size:15px;font-weight:600}.town span{font-size:12px;color:var(--faint)}
+.place{width:100%;border:0;background:none;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px var(--pad);border-bottom:1px solid var(--rule)}
+.place:hover{background:var(--quiet)}
+.place .nm{font-family:var(--serif);font-size:21px;line-height:1.2}
+.place .ct{font-size:13px;font-weight:600;align-self:center;font-variant-numeric:tabular-nums}
+.place .lv{font-size:12px;color:var(--faint)}
+.place .strip{grid-column:1/-1;display:flex;height:8px;border-radius:2px;overflow:hidden;margin-top:4px}
+.place .strip i{flex:1}
+.th{position:fixed;inset:0;z-index:45;background:var(--bg);color:var(--ink);transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;visibility:hidden}
+.th.on{transform:none;visibility:visible}
+.th .hd2{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:16px var(--pad) 12px;border-bottom:1px solid var(--rule)}
+.th h3{font-family:var(--serif);font-weight:400;font-size:clamp(30px,7vw,44px);line-height:1.05}
+.th .sub{font-size:13px;color:var(--faint);margin-top:4px}
+.th .rel{display:flex;gap:8px;flex-wrap:wrap;padding:12px var(--pad);border-bottom:1px solid var(--rule);font-size:12px;color:var(--faint);align-items:center}
+.th .list{flex:1;overflow:auto}
+.th .slide{cursor:pointer}
+.th .dl,.ss .dl{font-size:11px;font-weight:600;opacity:.75;margin-bottom:2px}
+/* ── Version 2: day cards and a floating bar ── */
+html.v2{--card:clamp(10px,2.5vw,20px);--r:20px}
+html.v2 .dg{margin:0 var(--card) 8px}
+html.v2 .day{padding:18px 6px 10px;margin:0 calc(-1 * var(--card));padding-left:calc(var(--card) + 6px);padding-right:calc(var(--card) + 6px)}
+html.v2 .dps{border-radius:var(--r);overflow:hidden;isolation:isolate}
+html.v2 .in{padding-left:16px;padding-right:16px}
+html.v2 .otd{margin:12px var(--card) 4px;border-radius:var(--r);border:1px solid var(--rule)}
+html.v2 .otd button.tg,html.v2 .otd .lst{padding-left:16px;padding-right:16px}
+html.v2 .hint{padding-left:calc(var(--card) + 6px)}
+html.v2 .skd{margin:0 calc(var(--card) + 6px)}
+html.v2 .sk{margin:0 var(--card);border-radius:4px}
+html.v2 .bar{left:50%;right:auto;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100% - 24px));height:var(--bh);padding:0 6px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(1.5) blur(18px);backdrop-filter:saturate(1.5) blur(18px);box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 30px rgba(0,0,0,.12)}
+html.v2 .bar .wrap{max-width:none}
+html.v2 main{padding-bottom:calc(var(--bh) + 44px + env(safe-area-inset-bottom))}
+html.v2 .toast{bottom:calc(var(--bh) + 28px + env(safe-area-inset-bottom))}
+html.v2 .pmap{border-radius:var(--r)}
+html.v2 .place{margin:0 var(--card);width:calc(100% - 2 * var(--card));padding-left:6px;padding-right:6px}
+html.v2 .town{padding-left:calc(var(--card) + 6px);padding-right:calc(var(--card) + 6px)}
+html.v2 .sw{border-radius:9px}
+html.v2 .yc{border-radius:3px}
+html.v2 .ss .res,html.v2 .th .list{padding:8px var(--card) 20px}
+html.v2 .ss .res .post,html.v2 .th .list .post{border-radius:14px;margin-bottom:6px}
+html.v2 .gal img,html.v2 .map{border-radius:12px}
+.slide.sealed{background:var(--pb)}
+.letter{display:flex;gap:14px;align-items:center;width:100%;text-align:left;border:0;padding:16px var(--pad);color:var(--pi);background:var(--pb)}
+.letter b{display:block;font-family:var(--serif);font-weight:400;font-size:21px;line-height:1.2}
+.letter span span{display:block;font-size:12px;font-weight:500;opacity:.85;margin-top:2px}
+html.v2 .letter{margin:12px var(--card) 0;width:calc(100% - 2 * var(--card));border-radius:var(--r);padding-left:16px}
+.sealrow{display:flex;gap:12px;align-items:flex-start}
+.seal{flex:none;width:34px;height:34px;border-radius:50%;background:var(--pi);color:var(--pb);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px color-mix(in srgb,var(--pi) 25%,transparent);margin-top:2px}
+.seal.big{width:76px;height:76px;margin-bottom:22px;box-shadow:0 0 0 6px color-mix(in srgb,var(--pi) 22%,transparent)}
+.sx{font-style:italic}
+.sealpage{padding-top:40px}
+.opened{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;margin-top:8px;padding:4px 10px 4px 8px;border-radius:999px;background:var(--pi);color:var(--pb)}
+.opened.big{font-size:12px;margin:0 0 14px}
+.wxs{opacity:.85}
+.wxl{margin-top:8px}
+.ystats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:4px var(--pad) 18px}
+html.v2 .ystats{padding-left:var(--card);padding-right:var(--card)}
+.ys{background:var(--quiet);border-radius:14px;padding:14px 14px 12px}
+.ys b{display:block;font-family:var(--serif);font-weight:400;font-size:30px;line-height:1.05;letter-spacing:-.01em}
+.ys span{font-size:12px;color:var(--faint);display:block;margin-top:4px}
+.ys em{font-style:normal;font-size:12px;font-weight:600;display:block;margin-top:2px}
+.jl{padding:4px var(--pad) 6px}
+html.v2 .jl{padding-left:var(--card);padding-right:var(--card)}
+.jl h3{font:600 13px var(--ui);display:flex;align-items:center;gap:8px;margin:14px 0 8px}
+.jrow{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}
+.jc{flex:0 0 auto;width:220px;scroll-snap-align:start;text-align:left;border:1px solid var(--rule);background:var(--bg);border-radius:14px;padding:12px}
+.jc.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.jc small{font-size:11px;color:var(--faint);font-weight:500}
+.jc b{display:block;font-family:var(--serif);font-weight:400;font-size:19px;line-height:1.2;margin:2px 0 6px}
+.jc .js{display:flex;height:6px;border-radius:3px;overflow:hidden}.jc .js i{flex:1}
+.jc span{display:block;font-size:12px;color:var(--faint);margin-top:6px}
+.jclear{font-size:12px;font-weight:600;border:0;background:none;text-decoration:underline;text-underline-offset:3px;margin-left:auto}
+.mic{position:relative}
+.mic.on{background:var(--pi);color:var(--pb)}
+.mic.on::after{content:"";position:absolute;inset:-6px;border-radius:999px;border:2px solid var(--pi);animation:pulse 1.1s ease-out infinite}
+@keyframes pulse{from{opacity:.8;transform:scale(.95)}to{opacity:0;transform:scale(1.15)}}
+.sealopt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.sealopt input[type=date]{border:1px solid color-mix(in srgb,currentColor 40%,transparent);background:none;border-radius:10px;padding:8px 10px;font-size:15px;color:inherit;min-height:40px}
+::view-transition-old(root){animation:vtout .18s ease both}
+::view-transition-new(root){animation:vtin .26s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vtout{to{opacity:0}}
+@keyframes vtin{from{opacity:0;transform:translateY(8px)}}
+.fadein{animation:vtin .3s cubic-bezier(.2,.8,.2,1) both}
+/* ── app additions ── */
+[hidden]{display:none!important}
+.boot{min-height:100vh;display:flex;align-items:center;justify-content:center}
+.boot .word{font-size:44px;opacity:.25}
+.login{min-height:100vh;min-height:100dvh;display:flex;justify-content:center;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))}
+.login-in{width:100%;max-width:360px;display:flex;flex-direction:column}
+.login-card{flex:1;display:flex;flex-direction:column;justify-content:center;padding:40px 0}
+.login-date{font-family:var(--serif);font-size:46px;line-height:1.02;letter-spacing:-.015em}
+.login-sub{color:var(--faint);font-size:14px;margin:8px 0 36px}
+.lab3{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--faint);margin-bottom:16px}
+.lfield{font-size:16px;padding:14px 16px;border:1px solid var(--rule);border-radius:14px;background:var(--bg);color:var(--ink);outline:none;font-weight:400;letter-spacing:0}
+.lfield:focus{border-color:var(--ink)}
+.lfield.ro{color:var(--faint);background:var(--quiet)}
+.lbtn{width:100%;margin-top:8px;background:var(--ink);color:var(--bg)}
+.lbtn:disabled{background:var(--quiet);color:var(--faint);cursor:default}
+.lerr{color:var(--danger);font-size:13px;text-align:center;margin-top:14px;min-height:1em}
+.lreset{border:0;background:none;color:var(--faint);font-size:13px;margin-top:8px;text-decoration:underline;text-underline-offset:3px}
+.hdr-r{display:flex;align-items:center;gap:2px}
+.signout:hover{color:var(--danger)}
+.faint{color:var(--faint);font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.faint2{opacity:.75}
+.otd .ago{font-family:var(--serif);font-style:italic;font-size:17px;color:var(--faint);padding:10px 0 2px}
+.otd .row{width:100%;border:0;border-top:1px solid var(--rule);background:none;text-align:left;color:inherit;display:flex;gap:12px;padding:10px 0}
+.otd .row small{font-size:12px;color:var(--faint);flex:0 0 84px;padding-top:2px}
+.otd .row span{font-family:var(--serif);font-size:17px;line-height:1.4}
+.empty{padding:56px var(--pad);text-align:center;color:var(--faint);font-family:var(--serif);font-size:22px;line-height:1.5}
+.empty.small{font-size:15px;padding:20px}
+.empty small{font-family:var(--ui);font-size:12px}
+.more{padding:20px var(--pad)}
+.tagb{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;font-weight:500}
+.tagb:hover{text-decoration:underline;text-underline-offset:3px}
+.dm .tagb{font-size:13px}
+.chip.inl{padding:4px 10px;color:inherit;border-color:currentColor;background:none}
+.chip .nd,.nd{opacity:.6;font-weight:400}
+.ital{font-family:var(--serif);font-style:italic;font-size:17px}
+.wrapr{flex-wrap:wrap;margin-top:12px}
+.lk{font-style:italic;cursor:pointer}
+.ovs{}
+.tagchips{gap:6px;margin-top:8px}
+.tagchips .chip{color:inherit;border-color:currentColor;background:color-mix(in srgb,currentColor 8%,transparent)}
+.tagwrap{position:relative}
+.tsug{position:absolute;left:0;right:0;top:100%;z-index:5;display:flex;flex-direction:column;background:var(--pb);border:1px solid currentColor;border-radius:12px;overflow:hidden}
+.tsug:empty{display:none}
+.tsug button{border:0;background:none;color:inherit;text-align:left;padding:10px 14px;font-size:14px}
+.tsug button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+.addp{margin-top:10px}
+.loc-map{position:relative;z-index:0;isolation:isolate;height:210px;margin-top:14px;border-radius:12px;overflow:hidden;border:1px solid color-mix(in srgb,currentColor 30%,transparent)}
+.loc-meta{display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-top:6px;opacity:.85}
+.tbtn{border:0;background:none;color:inherit;font-weight:600;font-size:12px;text-decoration:underline;text-underline-offset:3px;padding:0}
+.loc-pin{width:18px;height:18px;border-radius:50%;background:#0e0e10;border:3px solid #fff;box-shadow:0 0 0 1px #0e0e10,0 2px 6px rgba(0,0,0,.3)}
+.nchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.nchips .chip{color:inherit;border-color:color-mix(in srgb,currentColor 45%,transparent);background:none}
+.nchips .chip.on{background:var(--pi);color:var(--pb);border-color:var(--pi)}
+.emap{height:220px}
+.map{margin-top:24px;border-radius:12px;overflow:hidden;border:1px solid color-mix(in srgb,currentColor 25%,transparent);position:relative;z-index:0;isolation:isolate}
+.dd.lead{font-size:14px;margin-top:14px;line-height:1.5}
+.srange{display:flex;gap:10px;padding:0 var(--pad) 12px;border-bottom:1px solid var(--rule)}
+.srange label{flex:1;display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;color:var(--faint)}
+.srange input{border:1px solid var(--rule);border-radius:10px;padding:8px 10px;font-size:15px;background:var(--bg);color:var(--ink);min-height:40px}
+.ss .cnt{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ss .sx{display:flex;gap:14px}
+.ss .sx button{border:0;background:none;font-size:12px;font-weight:600;color:var(--faint);text-decoration:underline;text-underline-offset:3px}
+.ss .sx button.danger{color:var(--danger)}
+.yr-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.yr-h div{display:flex;gap:8px}
+.rb:disabled{opacity:.35;cursor:default}
+.mfit{position:absolute;z-index:500;right:10px;bottom:22px;width:38px;height:38px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.clu svg{display:block;overflow:visible}
+.clu-bg{fill:#fff;fill-opacity:.82;stroke:#0e0e10;stroke-opacity:.2}
+.clu-l{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 12px var(--ui);color:#0e0e10;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.pmap.jon .clu{opacity:.25}
+.jstop span{display:flex;width:28px;height:28px;border-radius:50%;align-items:center;justify-content:center;font:700 12px var(--ui);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.jstop em{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 12px var(--ui);font-style:normal;color:#0e0e10;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.leaflet-container{font-family:var(--ui);background:var(--sea)}
+@media (prefers-color-scheme:dark){html:not([data-mode=light]) .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}}
+html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
+.leaflet-bar{border:1px solid var(--rule)!important;box-shadow:0 1px 4px rgba(0,0,0,.15)!important}
+.leaflet-bar a{background:var(--bg)!important;color:var(--ink)!important;border-bottom-color:var(--rule)!important}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--bg) 80%,transparent)!important;color:var(--faint)!important}
+.leaflet-control-attribution a{color:var(--faint)!important}
+.ys b.long{font-size:22px;line-height:1.15}
 
-       NOT tokenised, deliberately: optical corrections and layout constants
-       tied to a specific glyph width. Those are not rhythm.
-       ═══════════════════════════════════════════════════════════════════════ */
-    :root {
-      color-scheme: light dark;
-
-      --ground: #f6f4ef;      /* warm paper, so the bands sit on a page, not a screen */
-      --raised: #fffdf9;
-      --ink: #141413;
-      --faint: #75736d;
-      --rule: #e2dfd6;
-      --quiet: #ecE9e1;
-      --danger: #c0392b;
-      --focus: #141413;
-      --dock: rgba(255, 253, 249, 0.82);
-      --shadow: 0 1px 2px rgba(20, 20, 19, 0.06), 0 8px 24px rgba(20, 20, 19, 0.08);
-
-      --font-prose: 'Instrument Serif', Georgia, serif;
-      --font-ui: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
-      --t-micro: 11px;   /* labels */
-      --t-meta: 13px;    /* fields, filter inputs */
-      --t-time: 12px;
-      --t-ui: 14px;      /* buttons */
-      --t-sub: 16px;     /* looking-back entries */
-      --t-body: 19px;    /* post prose */
-      --t-write: 26px;   /* compose box */
-      --t-title: 28px;   /* sign-in, calendar month */
-      --lh-tight: 1.25;
-      --lh-body: 1.4;
-      --lh-loose: 1.8;
-
-      --s1: 4px;   --s2: 8px;   --s3: 12px;
-      --s4: 16px;  --s5: 20px;  --s6: 24px;
-      --s7: 32px;  --s8: 40px;  --s9: 64px;
-
-      --r-sm: 8px; --r-md: 14px; --r-lg: 20px; --r-pill: 999px;
-
-      --measure: 640px;
-      --rhythm-page: var(--s5);
-      --dock-h: 64px;
-    }
-    /* Paper ground -> dark ground. Bands are untouched by this block. */
-    :root[data-theme="dark"] {
-      --ground: #111112;
-      --raised: #1a1a1c;
-      --ink: #f4f2ec;
-      --faint: #8f8d87;
-      --rule: #2a2a2d;
-      --quiet: #1f1f22;
-      --danger: #ff6f61;
-      --focus: #f4f2ec;
-      --dock: rgba(30, 30, 33, 0.82);
-      --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45);
-    }
-
-    /* ─────────────────────────────  Base  ───────────────────────────── */
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--ground);
-      color: var(--ink);
-      font-family: var(--font-ui);
-      -webkit-font-smoothing: antialiased;
-      -webkit-tap-highlight-color: transparent;
-    }
-    ::selection { background: var(--ink); color: var(--ground); }
-    :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-    input:focus-visible, textarea:focus-visible { outline: none; }
-    button { -webkit-user-select: none; user-select: none; }
-    svg { display: block; }
-
-    .wordmark {
-      font-family: var(--font-prose); font-size: 30px; line-height: 1;
-      font-style: italic; letter-spacing: -0.01em; color: var(--ink);
-    }
-    .field {
-      font-family: var(--font-ui); font-weight: 400;
-      color: var(--ink); background: transparent;
-      border: none; outline: none; width: 100%;
-      border-bottom: 1px solid var(--rule);
-      transition: border-color 0.15s;
-    }
-    .field:focus { border-bottom-color: var(--ink); }
-    .field::placeholder { color: var(--faint); }
-    .micro-label {
-      font-family: var(--font-ui); font-size: var(--t-micro); font-weight: 500;
-      letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint);
-    }
-    .text-btn {
-      font-family: var(--font-ui); font-size: 12px; font-weight: 500;
-      color: var(--faint);
-      background: none; border: none; cursor: pointer; padding: 0;
-      transition: color 0.15s;
-    }
-    .solid-btn {
-      font-family: var(--font-ui); font-size: 15px; font-weight: 600;
-      letter-spacing: 0.01em;
-      color: var(--ground); background: var(--ink); border: none; cursor: pointer;
-      padding: 17px var(--s7); width: 100%; border-radius: var(--r-pill);
-      transition: opacity 0.15s, transform 0.12s;
-    }
-    .solid-btn:active:not(:disabled) { transform: scale(0.98); }
-    .solid-btn:disabled { background: var(--quiet); color: var(--faint); cursor: default; }
-    .chip {
-      font-family: var(--font-ui); font-size: 12.5px; font-weight: 500;
-      color: var(--ink); line-height: 1;
-      background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r-pill);
-      padding: 8px 13px; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 7px;
-      transition: color 0.15s, border-color 0.15s, background 0.15s;
-    }
-    .chip.on { color: var(--ground); background: var(--ink); border-color: var(--ink); }
-    .chip-x { font-size: 14px; line-height: 1; opacity: 0.55; }
-    .chip-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
-
-    /* Round, quiet controls for the header. */
-    .hdr-btn {
-      position: relative;
-      width: 38px; height: 38px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      background: none; border: 1px solid transparent; color: var(--ink);
-      cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
-    }
-    .hdr-btn.on { background: var(--ink); color: var(--ground); }
-
-    /* ─────────────────────────────  Login  ───────────────────────────── */
-    .login-wrap {
-      min-height: 100vh; min-height: 100dvh; background: var(--ground);
-      display: flex; flex-direction: column;
-      padding: calc(var(--s6) + env(safe-area-inset-top)) var(--s6) calc(var(--s6) + env(safe-area-inset-bottom));
-    }
-    .login-header { max-width: 360px; width: 100%; margin: 0 auto; }
-    .login-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: var(--s8) 0; }
-    .login-card { width: 100%; max-width: 360px; }
-    .login-date {
-      font-family: var(--font-prose); font-size: 44px; line-height: 1.02;
-      letter-spacing: -0.015em; color: var(--ink); margin-bottom: var(--s2);
-    }
-    .login-title {
-      font-family: var(--font-ui); font-size: var(--t-meta);
-      color: var(--faint); margin-bottom: var(--s8);
-    }
-    .login-field { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s5); }
-    .login-input {
-      font-size: 16px; padding: 14px var(--s4);
-      background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r-md);
-    }
-    .login-input:focus { border-color: var(--ink); }
-    .login-input.readonly { color: var(--faint); cursor: default; background: transparent; }
-    .login-btn { margin-top: var(--s3); }
-    .login-error {
-      font-family: var(--font-ui); font-size: var(--t-meta);
-      color: var(--danger); margin-top: var(--s4); text-align: center;
-    }
-    .reset-link {
-      margin-top: var(--s5); display: block; text-align: center; width: 100%;
-    }
-    .reset-link:disabled { opacity: 0.5; cursor: default; }
-    .reset-sent {
-      font-family: var(--font-prose); font-size: var(--t-sub);
-      color: var(--faint); text-align: center; margin-top: var(--s5); line-height: 1.5;
-    }
-
-    /* ─────────────────────────────  Chrome  ───────────────────────────── */
-    .app-wrap { min-height: 100vh; background: var(--ground); }
-    .sticky-nav {
-      position: sticky; top: 0; z-index: 10;
-      background: color-mix(in srgb, var(--ground) 88%, transparent);
-      -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
-    }
-    .header {
-      padding: calc(var(--s3) + env(safe-area-inset-top)) var(--rhythm-page) var(--s3);
-    }
-    .bar-inner {
-      max-width: var(--measure); margin: 0 auto;
-      display: flex; align-items: center; justify-content: space-between;
-    }
-    .brand { display: flex; align-items: baseline; gap: var(--s3); }
-    .header-right { display: flex; align-items: center; gap: 2px; }
-    .live-clock {
-      font-family: var(--font-ui); font-size: var(--t-time); font-weight: 500;
-      color: var(--faint); font-variant-numeric: tabular-nums;
-    }
-    .search-pip {
-      position: absolute; top: 7px; right: 7px;
-      width: 7px; height: 7px; border-radius: 50%; background: var(--danger);
-      box-shadow: 0 0 0 2px var(--ground);
-    }
-
-    /* Bottom dock: thumb reach on a phone, centred on the column on desktop. */
-    .dock {
-      position: fixed; z-index: 20; left: 50%; transform: translateX(-50%);
-      bottom: calc(var(--s3) + env(safe-area-inset-bottom));
-      height: var(--dock-h); padding: 0 var(--s2);
-      display: flex; align-items: center; gap: var(--s1);
-      background: var(--dock); border: 1px solid var(--rule); border-radius: var(--r-pill);
-      box-shadow: var(--shadow);
-      -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px);
-    }
-    .dock-item {
-      height: 48px; min-width: 88px; padding: 0 var(--s4);
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-      font-family: var(--font-ui); font-size: 10.5px; font-weight: 500; letter-spacing: 0.02em;
-      color: var(--faint); background: none; border: none; border-radius: var(--r-pill);
-      cursor: pointer; transition: color 0.15s, background 0.15s;
-    }
-    .dock-item.active { color: var(--ink); }
-    .dock-count { font-variant-numeric: tabular-nums; opacity: 0.7; }
-    .dock-plus {
-      width: 52px; height: 52px; border-radius: 50%; margin: 0 var(--s1);
-      display: flex; align-items: center; justify-content: center;
-      background: var(--ink); color: var(--ground); border: none; cursor: pointer;
-      transition: transform 0.15s;
-    }
-    .dock-plus:active { transform: scale(0.94); }
-    .dock-plus.active { box-shadow: 0 0 0 3px var(--ground), 0 0 0 5px var(--ink); }
-
-    /* ─────────────────────────────  Filters  ───────────────────────────── */
-    .filter-panel {
-      display: grid; grid-template-rows: 0fr; opacity: 0;
-      border-bottom: 0 solid var(--rule);
-      transition: grid-template-rows 0.38s cubic-bezier(0.4, 0, 0.2, 1),
-                  opacity 0.25s ease, border-color 0.38s ease;
-    }
-    .filter-panel.open { grid-template-rows: 1fr; opacity: 1; border-bottom-width: 1px; }
-    .filter-clip { overflow: hidden; min-height: 0; }
-    .filter-panel-inner { padding: var(--s2) var(--rhythm-page) var(--s5); max-width: var(--measure); margin: 0 auto; }
-    .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s4); margin-bottom: var(--s5); }
-    .filter-row.full { grid-template-columns: 1fr; }
-    .filter-field { display: flex; flex-direction: column; gap: var(--s2); }
-    .filter-input {
-      font-size: var(--t-meta); padding: 11px var(--s3);
-      background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r-sm);
-    }
-    .filter-input:focus { border-color: var(--ink); }
-    .filter-input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 42px; }
-    .filter-input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.45; cursor: pointer; }
-    .filter-footer {
-      display: flex; justify-content: space-between; align-items: center;
-      gap: var(--s4); flex-wrap: wrap; margin-top: var(--s1);
-      padding-top: var(--s4); border-top: 1px solid var(--rule);
-    }
-    .filter-summary {
-      font-family: var(--font-ui); font-size: 12px; color: var(--faint);
-    }
-    .filter-actions { display: flex; align-items: center; gap: var(--s3); margin-left: auto; }
-    .accent-btn {
-      font-family: var(--font-ui); font-size: 12px; font-weight: 600;
-      color: var(--danger);
-      background: none; border: none; cursor: pointer; padding: 0;
-      transition: opacity 0.15s;
-    }
-    .sep { color: var(--rule); font-size: 12px; }
-
-    /* ─────────────────────────────  Compose  ───────────────────────────── */
-    .write-panel {
-      padding: var(--s6) var(--rhythm-page) calc(var(--dock-h) + var(--s9) + env(safe-area-inset-bottom));
-      max-width: var(--measure); margin: 0 auto;
-    }
-    .date-label {
-      font-family: var(--font-ui); font-size: 12px; font-weight: 500;
-      color: var(--faint); letter-spacing: 0.02em;
-    }
-    .textarea {
-      width: 100%; font-family: var(--font-prose); font-size: var(--t-write); line-height: 1.3;
-      letter-spacing: -0.005em;
-      color: var(--ink); background: transparent; border: none; outline: none;
-      resize: none; min-height: 200px; overflow: hidden;
-      border-bottom: 1px solid var(--rule); padding-bottom: var(--s4); caret-color: var(--ink);
-    }
-    .textarea::placeholder { color: var(--faint); }
-    .location-row { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s5); }
-    .location-input { font-size: 15px; padding: var(--s2) 0; }
-    .loc-btn {
-      font-family: var(--font-ui); font-size: 12.5px; font-weight: 600;
-      color: var(--ink); background: none; cursor: pointer;
-      border: 1px solid currentColor; border-radius: var(--r-pill);
-      padding: 8px 14px; white-space: nowrap;
-      display: inline-flex; align-items: center; gap: 6px;
-    }
-    .loc-btn:disabled { opacity: 0.6; cursor: default; }
-    /* Map sits in its own stacking context so Leaflet's high pane z-indexes
-       never climb over the sticky header or the tag suggestions. */
-    .loc-map {
-      position: relative; z-index: 0; isolation: isolate;
-      height: 200px; margin-top: var(--s4); border-radius: var(--r-md); overflow: hidden;
-      border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-    }
-    .loc-meta {
-      display: flex; justify-content: space-between; gap: var(--s3);
-      font-family: var(--font-ui); font-size: 12px;
-      margin-top: var(--s2); opacity: 0.8;
-    }
-    .loc-pin {
-      width: 16px; height: 16px; border-radius: 50%;
-      background: #141413; border: 3px solid #ffffff; box-shadow: 0 0 0 1px #141413;
-    }
-    .nearby { margin-top: var(--s4); }
-    .nearby-chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
-    .nearby-dist { opacity: 0.6; margin-left: 2px; font-weight: 400; }
-    .write-band .chip.on { background: var(--band-ink); color: var(--band); border-color: var(--band-ink); }
-    .post-loc a { color: inherit; text-decoration: none; }
-    .tag-block { margin-top: var(--s6); margin-bottom: var(--s7); position: relative; }
-    .tag-input { font-size: 15px; padding: var(--s2) 0; margin-top: var(--s2); }
-    .tag-suggest {
-      position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5;
-      background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r-md);
-      overflow: hidden; box-shadow: var(--shadow);
-    }
-    .tag-suggest button {
-      display: block; width: 100%; text-align: left;
-      font-family: var(--font-ui); font-size: var(--t-meta);
-      color: var(--ink); background: none; border: none; cursor: pointer;
-      padding: var(--s3) var(--s4); transition: background 0.12s;
-    }
-    .cancel-edit-btn { margin-top: var(--s4); display: block; text-align: center; width: 100%; }
-
-    /* The compose screen is painted in the colour the post will keep, so what
-       you write on is what you get. --band / --band-ink come from JS. */
-    .write-band {
-      background: var(--band, var(--ground));
-      color: var(--band-ink, var(--ink));
-      min-height: calc(100vh - 62px); min-height: calc(100dvh - 62px);
-      transition: background 0.3s ease;
-    }
-    .write-band .date-row {
-      display: flex; justify-content: space-between; align-items: center;
-      gap: var(--s3); margin-bottom: var(--s5);
-    }
-    .write-band .date-label { color: inherit; opacity: 0.8; }
-    .colour-note {
-      font-family: var(--font-ui); font-size: 11px; font-weight: 500;
-      white-space: nowrap; opacity: 0.85;
-      display: inline-flex; align-items: center; gap: 6px;
-      border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
-      border-radius: var(--r-pill); padding: 5px 10px 5px 7px;
-    }
-    .colour-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--band); box-shadow: inset 0 0 0 1px currentColor; }
-    .write-band .textarea,
-    .write-band .field {
-      color: inherit; caret-color: currentColor;
-      border-bottom-color: color-mix(in srgb, currentColor 30%, transparent);
-    }
-    .write-band .textarea:focus,
-    .write-band .field:focus { border-bottom-color: currentColor; }
-    .write-band .textarea::placeholder,
-    .write-band .field::placeholder { color: inherit; opacity: 0.5; }
-    .write-band .micro-label { color: inherit; opacity: 0.75; }
-    .write-band .loc-btn,
-    .write-band .text-btn { color: inherit; }
-    .write-band .chip {
-      background: color-mix(in srgb, currentColor 8%, transparent);
-      border-color: color-mix(in srgb, currentColor 40%, transparent); color: inherit;
-    }
-    .write-band .solid-btn { background: var(--band-ink); color: var(--band); }
-    .write-band .solid-btn:disabled { opacity: 0.4; }
-    .write-band .tag-suggest { background: var(--band); border-color: currentColor; }
-    .write-band .tag-suggest button { color: inherit; }
-    @media (hover: hover) {
-      .write-band .tag-suggest button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
-    }
-
-    /* ─────────────────────────────  Log  ─────────────────────────────
-       Each day is a card on the paper. Inside it, posts stay as touching
-       colour bands with no gaps. --band / --band-ink come from JS. */
-    .log-panel {
-      max-width: var(--measure); margin: 0 auto;
-      padding: var(--s2) var(--s3) calc(var(--dock-h) + var(--s9) + env(safe-area-inset-bottom));
-    }
-    .day-group { margin-bottom: var(--s6); }
-    .day-header {
-      padding: var(--s4) var(--s2) var(--s3);
-      display: flex; align-items: flex-end; gap: var(--s3);
-    }
-    /* UI face, not the serif: Instrument Serif's 1 reads as an l, so "11" became "ll". */
-    .day-num {
-      font-family: var(--font-ui); font-size: 40px; font-weight: 500; line-height: 0.8;
-      letter-spacing: -0.04em; font-variant-numeric: tabular-nums; min-width: 1.15em;
-    }
-    .day-words { display: flex; flex-direction: column; gap: 2px; padding-bottom: 1px; }
-    .day-title { font-family: var(--font-ui); font-size: 14px; font-weight: 600; line-height: 1.1; }
-    .day-sub { font-family: var(--font-ui); font-size: 12px; color: var(--faint); line-height: 1.1; }
-    .day-count {
-      margin-left: auto; padding-bottom: 1px;
-      font-family: var(--font-ui); font-size: 12px; color: var(--faint);
-      font-variant-numeric: tabular-nums;
-    }
-    .day-posts { border-radius: var(--r-lg); overflow: hidden; }
-    .post {
-      background: var(--band); color: var(--band-ink);
-      padding: var(--s4) var(--s4) var(--s3);
-      display: grid; grid-template-columns: 44px 1fr; column-gap: var(--s2);
-    }
-    .post.new { animation: fadeSlide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
-    @keyframes fadeSlide {
-      from { opacity: 0; transform: translateY(-8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .post-time {
-      font-family: var(--font-ui); font-size: var(--t-time); font-weight: 500;
-      opacity: 0.75; font-variant-numeric: tabular-nums;
-      padding-top: 5px;
-    }
-    .post-body { min-width: 0; }
-    .post-text {
-      font-family: var(--font-prose); font-size: var(--t-body); line-height: var(--lh-body);
-      white-space: pre-wrap; overflow-wrap: anywhere;
-    }
-    /* Inverted rather than a fixed highlight colour — guaranteed to read on
-       every one of the 28 bands. */
-    .post-text mark { background: currentColor; color: var(--band); padding: 0 2px; border-radius: 3px; }
-    .post-meta {
-      display: flex; align-items: flex-start; gap: var(--s2);
-      margin-top: var(--s2); margin-bottom: -4px;
-      font-family: var(--font-ui); font-size: 12px;
-    }
-    .post-info {
-      flex: 1; min-width: 0; min-height: 32px;
-      display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s3);
-    }
-    .post-loc { opacity: 0.85; display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
-    .post-loc svg { flex-shrink: 0; opacity: 0.8; }
-    .post-tag {
-      font: inherit; font-weight: 500; color: inherit; opacity: 0.8;
-      background: none; border: none; padding: 0; cursor: pointer;
-      transition: opacity 0.15s;
-    }
-    .post-actions { margin-left: auto; display: flex; gap: 2px; margin-right: -6px; }
-    .icon-btn {
-      background: none; border: none; cursor: pointer; padding: 0;
-      width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center;
-      color: inherit; opacity: 0.55; line-height: 1; transition: opacity 0.15s, background 0.15s;
-    }
-    .delete-btn.confirming {
-      font-family: var(--font-ui); font-size: 11.5px; font-weight: 600;
-      opacity: 1; width: auto; padding: 0 var(--s3);
-      background: var(--band-ink); color: var(--band); border-radius: var(--r-pill);
-    }
-    .empty-state {
-      padding: var(--s9) var(--rhythm-page); text-align: center; color: var(--faint);
-      font-family: var(--font-prose); font-size: 22px; line-height: 1.5;
-    }
-
-    /* ─────────────────────────────  Calendar  ─────────────────────────────
-       Date numbers sit above the swatch rather than on it: cell colours are
-       arbitrary, so no single number colour would stay legible on all of them. */
-    .cal-panel {
-      max-width: var(--measure); margin: 0 auto;
-      padding: var(--s4) var(--rhythm-page) calc(var(--dock-h) + var(--s9) + env(safe-area-inset-bottom));
-    }
-    .cal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s6); }
-    .cal-title { font-family: var(--font-prose); font-size: 34px; line-height: 1; letter-spacing: -0.01em; }
-    .cal-nav { display: flex; gap: var(--s2); }
-    .cal-nav button {
-      width: 40px; height: 40px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      background: var(--raised); border: 1px solid var(--rule); color: var(--ink);
-      cursor: pointer; transition: border-color 0.15s;
-    }
-    .cal-dow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: var(--s2); }
-    .cal-dow span {
-      font-family: var(--font-ui); font-size: 11px; font-weight: 500;
-      color: var(--faint); text-align: center;
-    }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px 6px; }
-    .cal-cell {
-      background: none; border: none; padding: 0; cursor: pointer;
-      display: flex; flex-direction: column; gap: 4px; align-items: stretch;
-      color: var(--ink);
-    }
-    .cal-cell:disabled, .cal-cell.empty { cursor: default; }
-    .cal-num { font-family: var(--font-ui); font-size: 12px; color: var(--faint); text-align: center; font-variant-numeric: tabular-nums; }
-    .cal-cell.has .cal-num { color: var(--ink); font-weight: 500; }
-    .cal-cell.today .cal-num {
-      align-self: center; min-width: 22px; padding: 1px 5px; border-radius: var(--r-pill);
-      background: var(--ink); color: var(--ground); font-weight: 600;
-    }
-    .cal-swatch {
-      height: 34px; display: flex; flex-direction: column;
-      background: var(--quiet); border-radius: var(--r-sm); overflow: hidden;
-    }
-    .cal-cell.selected .cal-swatch { outline: 2px solid var(--ink); outline-offset: 2px; }
-    .cal-stripe { flex: 1 1 0; min-height: 0; }
-    .cal-foot {
-      margin-top: var(--s6); font-family: var(--font-ui); font-size: 12px;
-      color: var(--faint);
-      display: flex; justify-content: space-between; gap: var(--s3);
-    }
-
-    /* ─────────────────────────────  Looking back  ───────────────────────────── */
-    .lookback {
-      background: var(--raised); border: 1px solid var(--rule);
-      border-radius: var(--r-lg); margin: var(--s2) 0 var(--s2); overflow: hidden;
-    }
-    .lookback-toggle {
-      width: 100%; display: flex; justify-content: space-between; align-items: center; gap: var(--s3);
-      font-family: var(--font-ui); font-size: 13px; font-weight: 600; color: var(--ink);
-      background: none; border: none;
-      padding: var(--s4); cursor: pointer; text-align: left;
-    }
-    .lookback-toggle .lb-left { display: flex; align-items: center; gap: var(--s2); }
-    .lookback-toggle .lb-right { font-weight: 500; color: var(--faint); font-size: 12px; display: flex; align-items: center; gap: 6px; }
-    .lb-chev { transition: transform 0.2s; }
-    .lookback-open .lb-chev { transform: rotate(180deg); }
-    .lookback-group { padding: 0 var(--s4) var(--s3); }
-    .lookback-label {
-      font-family: var(--font-prose); font-size: 18px; font-style: italic;
-      color: var(--faint); padding: var(--s2) 0 var(--s1);
-    }
-    .lookback-entry { padding: var(--s3) 0; border-top: 1px solid var(--rule); display: flex; gap: var(--s3); }
-    .lookback-date {
-      font-family: var(--font-ui); font-size: 12px;
-      color: var(--faint); white-space: nowrap; padding-top: 3px;
-      flex: 0 0 52px; font-variant-numeric: tabular-nums;
-    }
-    .lookback-text {
-      font-family: var(--font-prose); font-size: 17px; line-height: var(--lh-body);
-      color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere;
-    }
-
-    /* ─────────────────────────────  Hover  ───────────────────────────── */
-    @media (hover: hover) {
-      .solid-btn:hover:not(:disabled) { opacity: 0.88; }
-      .text-btn:hover { color: var(--ink); }
-      .write-band .text-btn:hover { opacity: 0.7; }
-      .hdr-btn:hover:not(.on) { background: var(--quiet); }
-      .signout-btn:hover { color: var(--danger); }
-      .dock-item:hover { color: var(--ink); }
-      .accent-btn:hover { opacity: 0.75; }
-      .loc-btn:hover:not(:disabled) { opacity: 0.7; }
-      .chip:hover:not(.on) { border-color: var(--ink); }
-      .post-tag:hover { opacity: 1; }
-      .icon-btn:hover { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
-      .delete-btn.confirming:hover { background: var(--band-ink); }
-      .cancel-edit-btn:hover { color: var(--danger); }
-      .tag-suggest button:hover { background: var(--quiet); }
-      .lookback-toggle:hover { background: var(--quiet); }
-      .cal-nav button:hover { border-color: var(--ink); }
-      .cal-cell:not(.empty):not(:disabled):hover .cal-swatch { outline: 1px solid var(--faint); outline-offset: 2px; }
-    }
-
-    @media (max-width: 360px) {
-      :root { --rhythm-page: var(--s4); }
-      .dock-item { min-width: 72px; padding: 0 var(--s2); }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-    }
   </style>
 </head>
 <body>
-  <div id="root"></div>
+<div id="boot" class="boot"><span class="word">Log</span></div>
 
-  <script type="text/babel">
-    const { useState, useEffect, useRef, useMemo } = React;
+<div id="login" class="login" hidden>
+  <div class="login-in">
+    <span class="word">Log</span>
+    <form id="loginForm" class="login-card">
+      <div class="login-date" id="loginDate"></div>
+      <p class="login-sub">Sign in to keep writing.</p>
+      <label class="lab3">Email<input class="lfield ro" id="lEmail" readonly></label>
+      <label class="lab3">Password<input class="lfield" id="lPass" type="password" autocomplete="current-password" placeholder="••••••••"></label>
+      <button class="solid lbtn" id="lGo" type="submit" disabled>Sign in</button>
+      <p class="lerr" id="lErr"></p>
+      <button type="button" class="lreset" id="lReset">Forgot password?</button>
+    </form>
+  </div>
+</div>
 
-    const SUPABASE_URL = "https://ifnfoxgqugtilyergnsb.supabase.co";
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlmbmZveGdxdWd0aWx5ZXJnbnNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxNDEzMDUsImV4cCI6MjA5NTcxNzMwNX0.-ceyZylPUMEj6Z13vPET7xFq5Zm1tUlz4OeYlvVBPYU";
-    const OWNER_EMAIL = "deadskyiv@gmail.com";
-    const DARK_GROUND = "#111112";
-    const LIGHT_GROUND = "#f6f4ef";
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+<div id="app" hidden>
+<header class="hdr">
+  <div class="brand"><span class="word">Log</span><span class="clock" id="clock"></span></div>
+  <div class="hdr-r">
+    <button class="ib" id="themeBtn" aria-label="Theme"></button>
+    <button class="ib signout" id="signOut" aria-label="Sign out" title="Sign out"></button>
+  </div>
+</header>
 
+<main>
+<section class="view on" id="v-log"><div id="feed"></div></section>
+<section class="view" id="v-time"><div class="tsw"><div class="seg2" id="tmode"><button data-m="month" class="on">Month</button><button data-m="year">Year</button></div></div><div class="cal" id="cal"></div><div id="year" style="display:none"></div></section>
+<section class="view" id="v-places"><div id="places"></div></section>
+</main>
+
+<nav class="bar"><div class="wrap">
+  <button class="bi on" data-v="log" id="b-log"></button>
+  <button class="bi" data-v="time" id="b-time"></button>
+  <button class="plus" id="plus" aria-label="New entry"></button>
+  <button class="bi" data-v="places" id="b-places"></button>
+  <button class="bi" id="b-search"></button>
+</div></nav>
+
+<div class="ov" id="entry"></div>
+<div class="ov" id="compose"></div>
+<div class="lb" id="lb"><img alt=""></div>
+
+<div class="ss" id="search">
+  <div class="sh"><input id="q" placeholder="Search entries, places, tags" autocomplete="off" enterkeyhint="search"><button class="ib" id="sclose" aria-label="Close search"></button></div>
+  <div class="chips" id="schips"></div>
+  <div class="srange"><label>From<input type="date" id="sFrom"></label><label>To<input type="date" id="sTo"></label></div>
+  <div class="cnt"><span id="scnt"></span><span class="sx"><button id="xmd">Export .md</button><button id="xjson">.json</button><button id="sclear" class="danger">Clear</button></span></div>
+  <div class="res" id="sres"></div>
+</div>
+<div class="th" id="thread"></div>
+<div class="toast" id="toast"><span id="tmsg"></span><button id="tundo">Undo</button></div>
+</div>
+
+  <script>
     // localStorage throws in some private-browsing contexts; a throw here would
     // white-screen the whole app, so both sides are guarded.
     const store = {
@@ -626,16 +421,6 @@
 
     function formatShortDate(date) {
       return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    }
-
-    // "Today", "Yesterday", else the weekday.
-    function dayName(date, now) {
-      const a = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-      const b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const diff = Math.round((b - a) / 86400000);
-      if (diff === 0) return "Today";
-      if (diff === 1) return "Yesterday";
-      return date.toLocaleDateString("en-GB", { weekday: "long" });
     }
 
     function groupByDate(entries) {
@@ -1194,1022 +979,1106 @@
       else console.log("SELFTEST PASSED");
       return fails;
     }
-    if (new URLSearchParams(window.location.search).has("selftest")) runSelfTest();
 
-    /* ─────────────────────────  Components  ───────────────────────── */
+    /* ═════════════════════════════  Logbook  ═════════════════════════════
+       Plain JavaScript, no build step. The pure helpers above (colours,
+       location labels, export, self-test) are unchanged from the React
+       version; everything below is the December 2026 redesign.
+       ════════════════════════════════════════════════════════════════════ */
+    const SUPABASE_URL = "https://ifnfoxgqugtilyergnsb.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlmbmZveGdxdWd0aWx5ZXJnbnNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxNDEzMDUsImV4cCI6MjA5NTcxNzMwNX0.-ceyZylPUMEj6Z13vPET7xFq5Zm1tUlz4OeYlvVBPYU";
+    const OWNER_EMAIL = "deadskyiv@gmail.com";
+    const DARK_GROUND = "#0e0e10";
+    const LIGHT_GROUND = "#ffffff";
+    const BUCKET = "entry-photos";
+    const db = window.__mockDb || supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Holds the *preference* (auto/light/dark) but writes the resolved theme to
-    // data-theme, so the stylesheet only ever needs one dark block. Re-resolves
-    // when the system flips while the preference is "auto".
-    function useTheme() {
-      const [theme, setTheme] = useState(() => store.get("log-theme") || "auto");
-      useEffect(() => {
-        store.set("log-theme", theme);
-        const mq = window.matchMedia("(prefers-color-scheme: dark)");
-        const apply = () => {
-          const dark = theme === "dark" || (theme === "auto" && mq.matches);
-          document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
-          const meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute("content", dark ? DARK_GROUND : LIGHT_GROUND);
-        };
-        apply();
-        mq.addEventListener("change", apply);
-        return () => mq.removeEventListener("change", apply);
-      }, [theme]);
-      const cycle = () => setTheme(t => (t === "auto" ? "light" : t === "light" ? "dark" : "auto"));
-      return [theme, cycle];
-    }
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    /* ─────────────────────────  Icons  ─────────────────────────
-       One stroke weight, one grid, drawn inline so they follow currentColor. */
-    const ICON_PATHS = {
-      search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,
-      sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>,
-      moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
-      auto: <><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" /></>,
-      exit: <><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M10 16l-4-4 4-4M6 12h10" /></>,
-      plus: <path d="M12 5v14M5 12h14" />,
-      list: <path d="M4 6h16M4 12h16M4 18h10" />,
-      calendar: <><rect x="4" y="5" width="16" height="15" rx="2.5" /><path d="M4 10h16M9 3v4M15 3v4" /></>,
-      pencil: <path d="M14.5 5.5l4 4L9 19H5v-4z M13 7l4 4" />,
-      trash: <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />,
-      pin: <><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></>,
-      gps: <><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" fill="currentColor" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" /></>,
-      left: <path d="M14.5 6l-6 6 6 6" />,
-      right: <path d="M9.5 6l6 6-6 6" />,
-      down: <path d="M6 9.5l6 6 6-6" />,
-      history: <><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v4h4M12 8v4l3 2" /></>,
+    /* ───────────────────────────  Icons  ─────────────────────────── */
+    const P = {
+      search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+      sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+      moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+      auto: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/>',
+      exit: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>', list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+      cal: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+      pencil: '<path d="M14.5 5.5l4 4L9 19H5v-4z M13 7l4 4"/>', trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
+      pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+      cam: '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+      left: '<path d="M14.5 6l-6 6 6 6"/>', right: '<path d="M9.5 6l6 6-6 6"/>', down: '<path d="M6 9.5l6 6 6-6"/>',
+      x: '<path d="M6 6l12 12M18 6L6 18"/>', hist: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4M12 8v4l3 2"/>',
+      img: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l5-5 4 4 2-2 3 3"/>',
+      cloud: '<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 11 3.5 3.5 0 0 0 7 18z"/>',
+      rain: '<path d="M7 15h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 8 3.5 3.5 0 0 0 7 15z"/><path d="M9 18l-1 2.5M13 18l-1 2.5M17 18l-1 2.5"/>',
+      sunset: '<path d="M3 18h18M6 14a6 6 0 0 1 12 0M12 4v4M5 9l1.5 1.5M19 9l-1.5 1.5"/>',
+      star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9 6.75 19.6l1-5.8L3.5 9.7l5.9-.9z" fill="currentColor" stroke="none"/>',
+      lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+      mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+      route: '<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>',
+      gps: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>',
+      tag: '<path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
     };
-    function Icon({ name, size = 20, stroke = 1.6 }) {
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          {ICON_PATHS[name]}
-        </svg>
-      );
+    const I = (n, s = 20, w = 1.6) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+
+    /* ──────────────────────  Small pure helpers  ────────────────────── */
+    const LINKRE = /\[\[([^\[\]\n]{1,60})\]\]/g;
+    const linksOf = x => [...String(x || "").matchAll(LINKRE)].map(m => m[1].trim()).filter(Boolean);
+    const plain = x => String(x || "").replace(LINKRE, "$1");
+    const rich = x => esc(x).replace(/\[\[([^\[\]\n]{1,60})\]\]/g, (m, l) => `<i class="lk" data-l="${l}">${l}</i>`);
+    const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const dayKey = d => d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+    const fT = d => formatTime(d);
+    const fD = d => formatDate(d);
+    const fShort = d => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    const townOf = l => l.includes(",") ? l.split(",").pop().trim() : l.trim();
+    const spotOf = l => l.includes(",") ? l.split(",").slice(0, -1).join(",").trim() : l.trim();
+    function hav(a, b) {
+      return metresBetween(a.lat, a.lng, b.lat, b.lng) / 1000;
     }
-
-    function TagInput({ tags, setTags, suggestions }) {
-      const [draft, setDraft] = useState("");
-      const normalized = normalizeTag(draft);
-      const matches = normalized
-        ? suggestions.filter(t => t.includes(normalized) && !tags.includes(t)).slice(0, 6)
-        : [];
-
-      function commit(raw) {
-        setTags(mergeTags(tags, raw));
-        setDraft("");
-      }
-
-      function onKeyDown(e) {
-        if (e.key === "Enter" || e.key === ",") {
-          e.preventDefault();
-          if (draft.trim()) commit(draft);
-        } else if (e.key === "Backspace" && !draft && tags.length) {
-          setTags(tags.slice(0, -1));
-        }
-      }
-
-      return (
-        <div className="tag-block">
-          <span className="micro-label">Tags</span>
-          {tags.length > 0 && (
-            <div className="chip-row" style={{ marginTop: 10 }}>
-              {tags.map(tag => (
-                <button
-                  key={tag}
-                  type="button"
-                  className="chip"
-                  onClick={() => setTags(tags.filter(t => t !== tag))}
-                  title={"Remove " + tag}
-                >
-                  {tag}<span className="chip-x">×</span>
-                </button>
-              ))}
-            </div>
-          )}
-          <input
-            className="field tag-input"
-            value={draft}
-            onChange={e => setDraft(e.target.value)}
-            onKeyDown={onKeyDown}
-            onBlur={() => { if (draft.trim()) commit(draft); }}
-            placeholder="Add a tag, press enter"
-          />
-          {matches.length > 0 && (
-            <div className="tag-suggest">
-              {matches.map(tag => (
-                <button key={tag} type="button" onMouseDown={e => { e.preventDefault(); commit(tag); }}>
-                  {tag}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      );
+    function dayName(d, now) {
+      const a = new Date(d.getFullYear(), d.getMonth(), d.getDate()), b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const n = Math.round((b - a) / 864e5);
+      return n === 0 ? "Today" : n === 1 ? "Yesterday" : d.toLocaleDateString("en-GB", { weekday: "long" });
     }
-
-    function LoginScreen() {
-      const [password, setPassword] = useState("");
-      const [loading, setLoading] = useState(false);
-      const [error, setError] = useState("");
-      const [resetSent, setResetSent] = useState(false);
-      const [resetting, setResetting] = useState(false);
-
-      async function signIn(e) {
-        e.preventDefault();
-        if (!password) return;
-        setLoading(true);
-        setError("");
-        const { error } = await db.auth.signInWithPassword({ email: OWNER_EMAIL, password });
-        if (error) {
-          setError("Incorrect password. Use 'Forgot password' below to set one.");
-          setLoading(false);
-        }
-      }
-
-      async function resetPassword() {
-        setResetting(true);
-        await db.auth.resetPasswordForEmail(OWNER_EMAIL, {
-          redirectTo: window.location.origin + "?reset=true",
+    // WMO weather codes, as Open-Meteo returns them.
+    function weatherWords(code) {
+      if (code == null) return "";
+      if (code === 0) return "Clear";
+      if (code <= 2) return "Partly cloudy";
+      if (code === 3) return "Overcast";
+      if (code <= 48) return "Fog";
+      if (code <= 57) return "Drizzle";
+      if (code <= 67) return "Rain";
+      if (code <= 77) return "Snow";
+      if (code <= 82) return "Showers";
+      return "Thunderstorm";
+    }
+    const weatherIcon = code => code == null ? "sun" : code >= 51 ? "rain" : code >= 2 ? "cloud" : "sun";
+    // Where the entry sat against sunrise and sunset that day.
+    function lightNote(at, sunrise, sunset) {
+      if (!sunrise || !sunset) return "";
+      const m = (a, b) => Math.round((a - b) / 6e4);
+      const toSet = m(sunset, at), fromSet = m(at, sunset), fromRise = m(at, sunrise);
+      if (toSet >= 0 && toSet <= 45) return toSet + " min before sunset, golden hour";
+      if (fromSet > 0 && fromSet <= 30) return fromSet + " min after sunset";
+      if (fromRise < 0) return "Before sunrise";
+      if (fromRise <= 40) return fromRise + " min after sunrise, golden hour";
+      if (fromSet > 30) return "After dark";
+      return "";
+    }
+    // Days on the move: a day whose located entries pass through two or more
+    // places at least 3 km apart in total. Road distance is roughly 1.25x the
+    // straight line on the Ghana coast roads.
+    function journeysOf(list) {
+      const m = new Map();
+      list.slice().sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)).forEach(e => {
+        if (e.lat == null || e.lng == null || !e.location) return;
+        const k = dayKey(new Date(e.timestamp));
+        if (!m.has(k)) m.set(k, []);
+        m.get(k).push(e);
+      });
+      const out = [];
+      m.forEach((day, k) => {
+        const stops = [];
+        day.forEach(e => {
+          const l = stops[stops.length - 1];
+          if (!l || l.l !== e.location) stops.push({ l: e.location, lat: e.lat, lng: e.lng, es: [e] });
+          else l.es.push(e);
         });
-        setResetSent(true);
-        setResetting(false);
+        if (stops.length < 2) return;
+        let km = 0;
+        for (let i = 1; i < stops.length; i++) km += hav(stops[i - 1], stops[i]);
+        if (km < 3) return;
+        out.push({ k, d: new Date(day[0].timestamp), stops, list: day, km: Math.round(km * 1.25) });
+      });
+      return out.sort((a, b) => b.d - a.d);
+    }
+
+    /* ───────────────────────────  State  ─────────────────────────── */
+    let rows = [];                 // entries, newest first, as the database returns them
+    let photos = new Map();        // entry id -> photo rows in order
+    let colours = new Map();
+    let pendingDelete = new Set();
+    const caps = { extra: true, seal: true, photos: true };
+    let NOW = new Date();
+    let view = "log";
+    const visible = () => rows.filter(e => !pendingDelete.has(e.id));
+    const T = e => new Date(e.timestamp);
+    const col = e => colours.get(e.id) || { name: "", bg: "#f3f3f4", ink: "#0e0e10" };
+    const sealOf = e => e.seal_until ? new Date(e.seal_until) : null;
+    const isSealed = e => { const s = sealOf(e); return !!(s && s > NOW); };
+    const wasSealed = e => { const s = sealOf(e); return !!(s && s <= NOW); };
+    const daysTo = d => Math.max(1, Math.ceil((d - NOW) / 864e5));
+    const byId = id => rows.find(e => e.id === id);
+    const picsOf = e => photos.get(e.id) || [];
+    function recolour() { colours = assignPostColours(rows); }
+
+    /* ───────────────────────────  Theme  ───────────────────────────
+       auto follows the phone; one tap always flips what you see. */
+    let theme = store.get("log-theme") || "auto";
+    function applyTheme() {
+      if (theme === "auto") document.documentElement.removeAttribute("data-mode");
+      else document.documentElement.dataset.mode = theme;
+      const dark = isDark();
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", dark ? DARK_GROUND : LIGHT_GROUND);
+      $("themeBtn").innerHTML = I(dark ? "moon" : "sun");
+      $("themeBtn").title = (dark ? "Dark" : "Light") + " mode. Tap to switch.";
+      store.set("log-theme", theme);
+    }
+    function isDark() { return getComputedStyle(document.documentElement).getPropertyValue("--bg").trim().toLowerCase() === DARK_GROUND; }
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+    $("themeBtn").onclick = () => { theme = isDark() ? "light" : "dark"; applyTheme(); toast(theme === "dark" ? "Dark mode" : "Light mode"); };
+
+    /* ───────────────────────────  Toast  ─────────────────────────── */
+    let undoFn = null, toastT;
+    function toast(msg, undo, ms = 4500) {
+      undoFn = undo || null;
+      $("tmsg").textContent = msg; $("tundo").style.display = undoFn ? "" : "none";
+      $("toast").classList.add("on"); clearTimeout(toastT);
+      toastT = setTimeout(() => { $("toast").classList.remove("on"); const u = undoFn; undoFn = null; if (u && u.expire) u.expire(); }, ms);
+    }
+    $("tundo").onclick = () => { const u = undoFn; undoFn = null; $("toast").classList.remove("on"); clearTimeout(toastT); if (u) u(); };
+
+    /* ───────────────────────────  Views  ─────────────────────────── */
+    $("b-log").innerHTML = I("list") + "Entries"; $("b-time").innerHTML = I("cal") + "Time";
+    $("b-places").innerHTML = I("pin") + "Places"; $("b-search").innerHTML = I("search") + "Search";
+    $("plus").innerHTML = I("plus", 24, 2); $("sclose").innerHTML = I("x"); $("signOut").innerHTML = I("exit");
+    function go(v, after) {
+      const run = () => {
+        view = v;
+        document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+        document.querySelectorAll(".bi[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+        if (v === "time") renderTime();
+        if (v === "places") renderPlaces();
+        if (after) after(); else scrollTo(0, 0);
+      };
+      if (v === view) { if (after) after(); else scrollTo({ top: 0, behavior: "smooth" }); return; }
+      if (document.startViewTransition && !reduce()) document.startViewTransition(run); else run();
+    }
+    document.querySelectorAll(".bi[data-v]").forEach(b => b.onclick = () => go(b.dataset.v));
+    $("signOut").onclick = () => { if (confirmSignOut()) db.auth.signOut(); };
+    let signOutArmed = 0;
+    function confirmSignOut() {
+      if (Date.now() - signOutArmed < 3000) return true;
+      signOutArmed = Date.now(); toast("Tap again to sign out"); return false;
+    }
+
+    /* ───────────────────────────  Feed  ─────────────────────────── */
+    function metaHTML(e, big) {
+      const s = big ? 15 : 13, w = e.weather;
+      return `${e.location ? `<span>${I("pin", s, 1.8)}${esc(e.location)}</span>` : ""}` +
+        (e.tags || []).map(t => `<button class="tagb" data-t="${esc(t)}">#${esc(t)}</button>`).join("") +
+        (picsOf(e).length ? `<span title="${picsOf(e).length} photo${picsOf(e).length > 1 ? "s" : ""}">${I("cam", s + 1, 1.8)}${picsOf(e).length}${big ? " photo" + (picsOf(e).length > 1 ? "s" : "") : ""}</span>` : "") +
+        (!big && w && w.t != null ? `<span class="wxs" title="${esc(weatherWords(w.code))}">${I(weatherIcon(w.code), 14, 1.8)}${Math.round(w.t)}°</span>` : "");
+    }
+    function sealedBand(e) {
+      return `<div class="in"><div class="t">${fT(T(e))}</div><div class="sealrow"><span class="seal">${I("star", 18)}</span><div>
+        <div class="x sx">Sealed until ${fShort(sealOf(e))}</div>
+        <div class="m"><span>${I("lock", 13, 1.8)}Opens in ${daysTo(sealOf(e))} day${daysTo(sealOf(e)) > 1 ? "s" : ""}</span>${e.location ? `<span>${I("pin", 13, 1.8)}${esc(e.location)}</span>` : ""}</div></div></div></div>`;
+    }
+    function band(e, q, withDate) {
+      if (isSealed(e)) return sealedBand(e);
+      const tx = q ? esc(plain(e.text)).replace(new RegExp(reEsc(esc(q)), "ig"), m => `<mark>${m}</mark>`) : rich(e.text);
+      return `<div class="in"><div class="t">${fT(T(e))}</div><div>${withDate ? `<div class="dl">${T(e).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</div>` : ""}<div class="x">${tx}</div>
+        ${wasSealed(e) ? `<div class="opened">${I("star", 12)}Sealed ${T(e).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, opened ${dayKey(sealOf(e)) === dayKey(NOW) ? "today" : fShort(sealOf(e))}</div>` : ""}
+        <div class="m">${metaHTML(e)}</div></div></div>`;
+    }
+    const slideAttrs = e => `class="slide${isSealed(e) ? " sealed" : ""}" data-id="${e.id}" style="--pb:${col(e).bg};--pi:${col(e).ink}"`;
+    function postHTML(e) {
+      return `<div class="post" data-id="${e.id}"><div class="acts"><button class="a-edit">${I("pencil", 18)}Edit</button><button class="a-del">Delete${I("trash", 18)}</button></div><div ${slideAttrs(e)}>${band(e)}</div></div>`;
+    }
+    function onThisDay(list) {
+      const groups = lookingBack(list.filter(e => !isSealed(e)), NOW);
+      const n = groups.reduce((s, g) => s + g.entries.length, 0);
+      if (!n) return "";
+      return `<div class="otd" id="otd"><button class="tg"><span>${I("hist", 18)}On this day</span><span class="faint">${n} ${n > 1 ? "entries" : "entry"} <span class="chev">${I("down", 16)}</span></span></button>
+        <div class="lst">${groups.map(g => `<div class="ago">${esc(g.label)}</div>` + g.entries.map(e => `<button class="row" data-id="${e.id}"><small>${T(e).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</small><span>${rich(e.text)}</span></button>`).join("")).join("")}</div></div>`;
+    }
+    let shown = 150, loaded = false;
+    function renderFeed() {
+      const list = visible();
+      if (!loaded) { $("feed").innerHTML = Array.from({ length: 3 }, () => `<div class="skd"><i></i></div><div class="sk"></div><div class="sk"></div>`).join(""); return; }
+      if (!list.length) { $("feed").innerHTML = `<div class="empty">Nothing logged yet.<br>Tap <b>+</b> to write your first entry.</div>`; return; }
+      const groups = []; let cur = null;
+      for (const e of list.slice(0, shown)) {
+        const d = T(e), k = dayKey(d);
+        if (!cur || cur.k !== k) { cur = { k, d, list: [] }; groups.push(cur); }
+        cur.list.push(e);
       }
-
-      return (
-        <div className="login-wrap">
-          {/* No .bar-inner here — the sign-in card centres on the viewport, not
-              on the log's content column, so a 640px header would sit off-axis. */}
-          <div className="login-header"><span className="wordmark">Log</span></div>
-          <div className="login-body">
-            <form className="login-card" onSubmit={signIn}>
-              <div className="login-date">{new Date().toLocaleDateString("en-GB", { weekday: "long" })},<br />{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</div>
-              <div className="login-title">Sign in to keep writing.</div>
-              <div className="login-field">
-                <span className="micro-label">Email</span>
-                <input className="field login-input readonly" type="email" value={OWNER_EMAIL} readOnly />
-              </div>
-              <div className="login-field">
-                <span className="micro-label">Password</span>
-                <input
-                  className="field login-input"
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={e => { setPassword(e.target.value); setError(""); }}
-                  autoFocus
-                />
-              </div>
-              <button className="solid-btn login-btn" type="submit" disabled={!password || loading}>
-                {loading ? "Signing in..." : "Sign in"}
-              </button>
-              {error && <div className="login-error">{error}</div>}
-              {resetSent ? (
-                <div className="reset-sent">Password reset email sent.<br />Check your inbox.</div>
-              ) : (
-                <button type="button" className="text-btn reset-link" onClick={resetPassword} disabled={resetting}>
-                  {resetting ? "Sending..." : "Forgot password?"}
-                </button>
-              )}
-            </form>
-          </div>
-        </div>
-      );
+      const opened = list.filter(e => sealOf(e) && dayKey(sealOf(e)) === dayKey(NOW) && sealOf(e) <= NOW);
+      $("feed").innerHTML = opened.map(e => `<button class="letter" data-id="${e.id}" style="--pb:${col(e).bg};--pi:${col(e).ink}"><span class="seal">${I("star", 18)}</span><span><b>A letter opened today</b><span>You wrote it on ${fShort(T(e))}. Tap to read.</span></span></button>`).join("") +
+        onThisDay(list) +
+        groups.map(g => `<section class="dg" data-k="${g.k}"><div class="day"><span class="n">${g.d.getDate()}</span><span class="w"><b>${dayName(g.d, NOW)}</b><span>${g.d.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</span></span><span class="c">${g.list.length} ${g.list.length > 1 ? "entries" : "entry"}</span></div><div class="dps">${g.list.map(postHTML).join("")}</div></section>`).join("") +
+        (shown < list.length ? `<div class="more"><button class="chip" id="more">Show earlier entries</button></div>` : "");
+      const o = $("otd");
+      if (o) {
+        o.querySelector(".tg").onclick = () => o.classList.toggle("open");
+        o.querySelectorAll(".row").forEach(r => r.onclick = ev => { const lk = ev.target.closest(".lk"); if (lk) return openThread(lk.dataset.l); openEntry(r.dataset.id, r); });
+      }
+      document.querySelectorAll("#feed .letter").forEach(b => b.onclick = () => openEntry(b.dataset.id, b));
+      const m = $("more"); if (m) m.onclick = () => { shown += 200; renderFeed(); };
+      document.querySelectorAll("#feed .post").forEach(wireSwipe);
     }
 
-    // Draggable pin on an OpenStreetMap base. Tap or drag to correct a fix;
-    // the accuracy ring shows how far the phone itself thinks it could be off.
-    function LocationMap({ coords, onMove }) {
-      const el = useRef(null);
-      const parts = useRef({});
-      const onMoveRef = useRef(onMove);
-      onMoveRef.current = onMove;
-
-      useEffect(() => {
-        if (!window.L || !el.current) return;
-        const L = window.L;
-        const map = L.map(el.current, { zoomControl: false }).setView([coords.lat, coords.lng], 17);
-        map.attributionControl.setPrefix(false);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19, attribution: "&copy; OpenStreetMap",
-        }).addTo(map);
-        const ring = L.circle([coords.lat, coords.lng], {
-          radius: coords.acc || 0, stroke: false, fillColor: "#0e0e10", fillOpacity: 0.12,
-        }).addTo(map);
-        const icon = L.divIcon({ className: "", html: '<div class="loc-pin"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
-        const pin = L.marker([coords.lat, coords.lng], { draggable: true, icon }).addTo(map);
-        pin.on("dragend", () => { const p = pin.getLatLng(); onMoveRef.current(p.lat, p.lng); });
-        map.on("click", e => { pin.setLatLng(e.latlng); onMoveRef.current(e.latlng.lat, e.latlng.lng); });
-        parts.current = { map, pin, ring };
-        return () => map.remove();
-      }, []);
-
-      useEffect(() => {
-        const { map, pin, ring } = parts.current;
-        if (!map) return;
-        const ll = [coords.lat, coords.lng];
-        pin.setLatLng(ll);
-        ring.setLatLng(ll).setRadius(coords.acc || 0);
-        if (!map.getBounds().pad(-0.2).contains(ll)) map.panTo(ll);
-      }, [coords.lat, coords.lng, coords.acc]);
-
-      if (!window.L) return null;
-      return <div className="loc-map" ref={el} />;
+    /* ───────────────────────────  Swipe  ─────────────────────────── */
+    let openRow = null;
+    function closeRow() { if (openRow) { openRow.querySelector(".slide").style.transform = ""; openRow = null; } }
+    function wireSwipe(post) {
+      const s = post.querySelector(".slide"), id = post.dataset.id;
+      let x0, y0, dx = 0, drag = false, down = false, base = 0;
+      s.onpointerdown = e => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (e.pointerType === "mouse") e.preventDefault();
+        down = true; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = false;
+        base = openRow === post ? (parseFloat(s.style.transform.replace("translateX(", "")) || 0) : 0;
+      };
+      s.onpointermove = e => {
+        if (!down) return;
+        const mx = e.clientX - x0, my = e.clientY - y0;
+        if (!drag && Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my) * 1.2) {
+          drag = true; s.classList.add("drag"); try { s.setPointerCapture(e.pointerId); } catch (_) {}
+          if (openRow && openRow !== post) closeRow();
+        }
+        if (drag) { dx = mx; s.style.transform = `translateX(${Math.max(-140, Math.min(140, base + dx))}px)`; }
+      };
+      s.onpointerup = ev => {
+        if (!down) return; down = false; s.classList.remove("drag");
+        if (!drag) {
+          if (openRow) { closeRow(); return; }
+          const lk = ev.target.closest(".lk"); if (lk) return openThread(lk.dataset.l);
+          const tg = ev.target.closest(".tagb"); if (tg) return openSearch({ tag: tg.dataset.t });
+          return openEntry(id, s);
+        }
+        const v = base + dx;
+        if (v > 70) { s.style.transform = "translateX(110px)"; openRow = post; }
+        else if (v < -70) { s.style.transform = "translateX(-120px)"; openRow = post; }
+        else { s.style.transform = ""; if (openRow === post) openRow = null; }
+      };
+      s.onpointercancel = () => { down = false; s.classList.remove("drag"); s.style.transform = ""; };
+      post.querySelector(".a-edit").onclick = () => {
+        closeRow(); const e = byId(id);
+        if (isSealed(e)) return toast("Sealed until " + fShort(sealOf(e)) + ". It can't be opened or edited before then.");
+        openCompose(e, s);
+      };
+      post.querySelector(".a-del").onclick = () => deleteEntry(id, post);
     }
 
-    function App() {
-      const [session, setSession] = useState(null);
-      const [authLoading, setAuthLoading] = useState(true);
-      const [entries, setEntries] = useState([]);
-      const [loading, setLoading] = useState(true);
-      const [saving, setSaving] = useState(false);
-      const [text, setText] = useState("");
-      const [location, setLocation] = useState("");
-      const [tags, setTags] = useState([]);
-      const [locLoading, setLocLoading] = useState(false);
-      // { lat, lng, acc } — acc is null once the pin has been placed by hand.
-      const [coords, setCoords] = useState(null);
-      const geoWatch = useRef(null);
-      const geoSeq = useRef(0);
-      // Flips to false if the database hasn't had the colour/coords migration.
-      const hasExtraColumns = useRef(true);
-      // Named places near the pin, offered as one-tap labels, plus the area
-      // name to pair them with.
-      const NO_NEARBY = { status: "idle", venues: [], areas: [], remembered: [], myArea: "", spot: "", area: "" };
-      const [nearby, setNearby] = useState(NO_NEARBY);
-      // Set once you type in the location field or tap a suggestion, so a
-      // slow nearby-places answer never overwrites your choice.
-      const userPicked = useRef(false);
-      const lastFix = useRef(null);
-      const colourFreezeRan = useRef(false);
-      const [now, setNow] = useState(new Date());
-      const [justAdded, setJustAdded] = useState(null);
-      const [confirmDelete, setConfirmDelete] = useState(null);
-      const [view, setView] = useState("log");
-      const [editingEntry, setEditingEntry] = useState(null);
-      const [filterOpen, setFilterOpen] = useState(false);
-      const [filterText, setFilterText] = useState("");
-      const [filterLocation, setFilterLocation] = useState("");
-      const [filterTags, setFilterTags] = useState([]);
-      const [filterDateFrom, setFilterDateFrom] = useState("");
-      const [filterDateTo, setFilterDateTo] = useState("");
-      const [lookbackOpen, setLookbackOpen] = useState(false);
-      const [draftId, setDraftId] = useState(null);
-      const [calMonth, setCalMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-      const touchX = useRef(null);
-      const [theme, cycleTheme] = useTheme();
-      const textRef = useRef(null);
-      const confirmTimer = useRef(null);
+    // Removed from view at once, deleted for real only once Undo has expired.
+    function deleteEntry(id, post) {
+      const e = byId(id); if (!e) return;
+      post.style.height = post.offsetHeight + "px";
+      requestAnimationFrame(() => { post.classList.add("gone"); post.style.height = "0px"; });
+      pendingDelete.add(id); openRow = null;
+      setTimeout(renderFeed, 320);
+      const undo = () => { pendingDelete.delete(id); renderFeed(); };
+      undo.expire = async () => {
+        const paths = picsOf(e).flatMap(p => [p.path_full, p.path_thumb]);
+        const { error } = await db.from("entries").delete().eq("id", id);
+        pendingDelete.delete(id);
+        if (error) { toast("Could not delete: " + error.message); renderFeed(); return; }
+        if (paths.length) await db.storage.from(BUCKET).remove(paths).catch(() => {});
+        rows = rows.filter(x => x.id !== id); photos.delete(id); recolour(); renderFeed();
+      };
+      toast("Entry deleted", undo);
+    }
+    // Leaving with a deletion still pending: finish it now.
+    addEventListener("pagehide", () => { if (undoFn && undoFn.expire) undoFn.expire(); });
 
-      const hasActiveFilters = !!(filterText || filterLocation || filterTags.length || filterDateFrom || filterDateTo);
+    /* ─────────────────────  Grow and shrink  ───────────────────── */
+    const EASE = "cubic-bezier(.65,0,.35,1)";
+    const rectClip = r => `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px)`;
+    function grow(el, from, dur = 480) {
+      el.style.display = "block"; el.scrollTop = 0;
+      const a = el.animate([{ clipPath: from }, { clipPath: "inset(0 0 0 0)" }], { duration: reduce() ? 1 : dur, easing: EASE });
+      const b = el.querySelector(".body"); b.style.opacity = 0;
+      a.onfinish = () => { b.style.opacity = ""; b.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: reduce() ? 1 : 240, easing: "ease-out" }); el.dispatchEvent(new Event("grown")); };
+      return a;
+    }
+    function shrink(el, to, dur = 420, done) {
+      const b = el.querySelector(".body");
+      if (b) b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards" });
+      el.animate([{ clipPath: "inset(0 0 0 0)" }, { clipPath: to }], { duration: reduce() ? 1 : dur, easing: EASE, delay: 60, fill: "forwards" }).onfinish = () => {
+        el.style.display = "none"; el.getAnimations().forEach(a => a.cancel()); if (b) b.getAnimations().forEach(a => a.cancel()); el.innerHTML = ""; done && done();
+      };
+    }
+    const lockScroll = on => { document.body.style.overflow = on ? "hidden" : ""; };
 
-      const filteredEntries = entries.filter(entry => {
-        if (filterText && !entry.text.toLowerCase().includes(filterText.toLowerCase())) return false;
-        if (filterLocation && !(entry.location || "").toLowerCase().includes(filterLocation.toLowerCase())) return false;
-        if (filterTags.length && !filterTags.every(t => (entry.tags || []).includes(t))) return false;
-        if (filterDateFrom) {
-          const from = new Date(filterDateFrom); from.setHours(0, 0, 0, 0);
-          if (new Date(entry.timestamp) < from) return false;
+    /* ───────────────────────────  Photos  ─────────────────────────── */
+    const urlCache = new Map();
+    async function signed(paths) {
+      const need = paths.filter(p => { const c = urlCache.get(p); return !c || c.exp < Date.now(); });
+      if (need.length) {
+        const { data, error } = await db.storage.from(BUCKET).createSignedUrls(need, 3600);
+        if (!error && data) data.forEach(d => { if (d.signedUrl) urlCache.set(d.path, { url: d.signedUrl, exp: Date.now() + 55 * 60e3 }); });
+      }
+      return paths.map(p => (urlCache.get(p) || {}).url || "");
+    }
+    // Shrunk on the phone before upload: long edge, WebP, and redrawing
+    // through a canvas drops the camera's hidden location data.
+    function shrinkPhoto(file, edge, q) {
+      return new Promise(res => {
+        const u = URL.createObjectURL(file), im = new Image();
+        im.onload = () => {
+          const k = Math.min(1, edge / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+          c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+          c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+          const done = b => { URL.revokeObjectURL(u); res(b ? { blob: b, w: c.width, h: c.height, type: b.type } : null); };
+          c.toBlob(b => b && b.type === "image/webp" ? done(b) : c.toBlob(done, "image/jpeg", q), "image/webp", q);
+        };
+        im.onerror = () => { URL.revokeObjectURL(u); res(null); };
+        im.src = u;
+      });
+    }
+    const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB";
+
+    /* ─────────────────────────  Lightbox  ───────────────────────── */
+    let lbList = [], lbI = 0;
+    function openLb(list, i) { lbList = list; lbI = i; $("lb").querySelector("img").src = list[i]; $("lb").style.display = "flex"; }
+    $("lb").onclick = ev => {
+      if (lbList.length > 1) {
+        const x = ev.clientX / innerWidth;
+        if (x < .25) { lbI = (lbI - 1 + lbList.length) % lbList.length; $("lb").querySelector("img").src = lbList[lbI]; return; }
+        if (x > .75) { lbI = (lbI + 1) % lbList.length; $("lb").querySelector("img").src = lbList[lbI]; return; }
+      }
+      $("lb").style.display = "none";
+    };
+
+    /* ─────────────────────────  Entry page  ───────────────────────── */
+    let entryFrom = null, entryId = null, entryMap = null;
+    function weatherLine(e) {
+      const w = e.weather; if (!w || w.t == null) return "";
+      const rise = w.sunrise ? new Date(w.sunrise) : null, set = w.sunset ? new Date(w.sunset) : null;
+      const light = lightNote(T(e), rise, set);
+      return `<div class="dm wxl"><span>${I(weatherIcon(w.code), 15, 1.8)}${Math.round(w.t)}°, ${esc(weatherWords(w.code).toLowerCase())}</span>${light ? `<span>${I("sunset", 15, 1.8)}${light}</span>` : ""}${rise && set ? `<span class="faint2">Sunrise ${fT(rise)} · Sunset ${fT(set)}</span>` : ""}</div>`;
+    }
+    function openEntry(id, el) {
+      const e = byId(id); if (!e) return;
+      const ov = $("entry"); entryId = id; closeRow();
+      ov.style.setProperty("--pb", col(e).bg); ov.style.setProperty("--pi", col(e).ink);
+      const top = `<div class="top"><button class="pill" id="eback">${I("left", 16, 2)}Back</button><span class="cname"><i></i>${esc(col(e).name)}</span></div>`;
+      if (isSealed(e)) {
+        ov.innerHTML = top + `<div class="body sealpage"><span class="seal big">${I("star", 40)}</span><div class="dx sx">Sealed until ${fShort(sealOf(e))}</div>
+          <p class="dd lead">Written ${fD(T(e))} at ${fT(T(e))}${e.location ? " in " + esc(e.location) : ""}. It opens in ${daysTo(sealOf(e))} day${daysTo(sealOf(e)) > 1 ? "s" : ""}. Until then nobody can read or change it, you included.</p></div>`;
+      } else {
+        const ps = picsOf(e);
+        ov.innerHTML = top + `<div class="body">${wasSealed(e) ? `<div class="opened big">${I("star", 14)}Letter written ${fShort(T(e))}, opened ${dayKey(sealOf(e)) === dayKey(NOW) ? "today" : fShort(sealOf(e))}</div>` : ""}
+          <div class="dd">${fD(T(e))} · ${fT(T(e))}</div><div class="dx">${rich(e.text)}</div>
+          <div class="dm">${metaHTML(e, true)}</div>${weatherLine(e)}
+          ${ps.length ? `<div class="gal ${ps.length === 1 ? "one" : ps.length % 2 ? "odd" : ""}">${ps.map(() => `<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`).join("")}</div>` : ""}
+          ${e.lat != null && e.lng != null ? `<figure class="map"><div class="emap" id="emap"></div><figcaption><span>${e.lat.toFixed(4)}, ${e.lng.toFixed(4)}</span><a href="https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lng}#map=17/${e.lat}/${e.lng}" target="_blank" rel="noopener">Open map</a></figcaption></figure>` : ""}
+          <div class="dact"><button class="solid" id="eedit">Edit entry</button></div></div>`;
+        if (ps.length) signed(ps.map(p => p.path_full)).then(urls => {
+          const imgs = ov.querySelectorAll(".gal img");
+          imgs.forEach((im, i) => { if (urls[i]) im.src = urls[i]; im.onclick = () => openLb(urls.filter(Boolean), i); });
+        });
+        $("eedit").onclick = () => { ov.style.display = "none"; ov.innerHTML = ""; lockScroll(false); openCompose(e, null, true); };
+        ov.querySelectorAll(".lk").forEach(b => b.onclick = () => openThread(b.dataset.l));
+        ov.querySelectorAll(".tagb").forEach(b => b.onclick = () => openSearch({ tag: b.dataset.t }));
+        if (e.lat != null && window.L) ov.addEventListener("grown", () => {
+          const el = $("emap"); if (!el) return;
+          entryMap = L.map(el, { zoomControl: false, attributionControl: true, dragging: true, scrollWheelZoom: false, tap: false }).setView([e.lat, e.lng], 16);
+          entryMap.attributionControl.setPrefix(false);
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(entryMap);
+          L.marker([e.lat, e.lng], { icon: L.divIcon({ className: "", html: '<div class="loc-pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(entryMap);
+        }, { once: true });
+      }
+      entryFrom = rectClip(el.getBoundingClientRect()); grow(ov, entryFrom); lockScroll(true);
+      $("eback").onclick = closeEntry;
+    }
+    function closeEntry() {
+      if (entryMap) { entryMap.remove(); entryMap = null; }
+      const s = document.querySelector(`#feed .slide[data-id="${entryId}"]`);
+      lockScroll(false); shrink($("entry"), s && s.getBoundingClientRect().height ? rectClip(s.getBoundingClientRect()) : entryFrom);
+    }
+
+    /* ───────────────────────────  Compose  ─────────────────────────── */
+    const DRAFT_KEY = "log-draft";
+    let C = null;   // the entry being written
+    let geoWatch = null, geoSeq = 0, pinMap = null, pinMarker = null, pinRing = null;
+    function stopWatching() { if (geoWatch) { geoWatch(); geoWatch = null; } }
+    function draftColour(id) { return assignPostColours([...rows, { id, timestamp: DRAFT_TIMESTAMP }]).get(id); }
+
+    function openCompose(e, fromEl, instant) {
+      const d = !e && JSON.parse(store.get(DRAFT_KEY) || "null");
+      const id = e ? e.id : newId();
+      C = {
+        editing: e || null, id, colour: e ? col(e) : draftColour(id),
+        coords: e && e.lat != null ? { lat: e.lat, lng: e.lng, acc: e.accuracy ?? null } : null,
+        tags: e ? (e.tags || []).slice() : d ? (d.tags || []) : [],
+        kept: e ? picsOf(e).slice() : [], removed: [], fresh: [], userPicked: !!e,
+        nearby: { status: "idle", venues: [], areas: [], remembered: [], myArea: "", spot: "", area: "" },
+      };
+      const ov = $("compose");
+      ov.style.setProperty("--pb", C.colour.bg); ov.style.setProperty("--pi", C.colour.ink);
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      ov.innerHTML = `<div class="top"><button class="pill" id="ccancel">${I("x", 16, 2)}${e ? "Cancel" : "Close"}</button><span class="cname"><i></i>${esc(C.colour.name)}</span></div>
+        <div class="body"><div class="dd">${e ? "Editing · " + fD(T(e)) : fD(NOW)}</div>
+        <textarea class="ta" id="ctx" placeholder="What's happening right now?" rows="4"></textarea>
+        <div class="lrow wrapr">${SR ? `<button class="pill mic" id="cmic" type="button">${I("mic", 16, 1.8)}<span>Hold to speak</span></button>` : ""}<button class="pill" id="clink" type="button"><i class="ital">I</i>Link selected words</button></div>
+        <div class="draft" id="clinks"></div>
+        <div class="draft" id="cdraft">${d && (d.text || d.location) ? "Draft restored from last time" : ""}</div>
+        <div class="lrow"><input class="fld" id="cloc" placeholder="Location" autocomplete="off"><button class="pill" id="cgps" type="button">${I("gps", 15, 1.8)}<span>${C.coords ? "Refresh" : "Use GPS"}</span></button></div>
+        <div id="cmapw"></div>
+        <span class="lab2">TAGS</span>
+        <div class="thumbs tagchips" id="ctags"></div>
+        <div class="tagwrap"><input class="fld" id="ctag" placeholder="Add a tag, press enter" autocomplete="off"><div class="tsug" id="ctsug"></div></div>
+        ${caps.photos ? `<span class="lab2">PHOTOS</span><div class="thumbs" id="cthumbs"></div>
+        <label class="pill addp">${I("img", 16, 1.8)}Add photos<input type="file" id="cfile" accept="image/*" multiple></label><div class="sizeinfo" id="csize"></div>` : ""}
+        ${!e && caps.seal ? `<span class="lab2">LETTER TO THE FUTURE</span>
+        <div class="sealopt">${I("star", 16)}<span>Seal until</span><input type="date" id="cseal"><button class="pill" id="csealx" type="button" hidden>Clear</button></div>
+        <div class="sizeinfo" id="csealnote">Optional. A sealed entry shows in the feed but nobody can read it until that day.</div>` : ""}
+        <button class="solid go" id="cgo" disabled>${e ? "Save changes" : "Log it"}</button><p class="sizeinfo" id="cstatus"></p></div>`;
+      const ta = $("ctx"), loc = $("cloc");
+      ta.value = e ? e.text : d ? d.text || "" : "";
+      loc.value = e ? e.location || "" : d ? d.location || "" : "";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      const saveDraft = () => { if (!C.editing) store.set(DRAFT_KEY, JSON.stringify({ text: ta.value, location: loc.value, tags: C.tags })); };
+      const known = () => [...new Set(rows.filter(x => !isSealed(x)).flatMap(x => linksOf(x.text)))];
+      const showLinks = () => {
+        const v = ta.value, have = linksOf(v);
+        const sug = known().filter(k => !have.some(h => h.toLowerCase() === k.toLowerCase()) && new RegExp("\\b" + reEsc(k) + "\\b", "i").test(plain(v))).slice(0, 5);
+        $("clinks").innerHTML = (have.length ? "Linked: " + have.map(h => `<i class="ital">${esc(h)}</i>`).join(", ") : "") +
+          (sug.length ? `${have.length ? " · " : ""}Link? ${sug.map(k => `<button class="chip inl" data-k="${esc(k)}">${esc(k)}</button>`).join(" ")}` : "");
+        $("clinks").querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+          const k = b.dataset.k, re = new RegExp("(^|[^\\[])\\b(" + reEsc(k) + ")\\b(?!\\])", "i");
+          ta.value = ta.value.replace(re, "$1[[$2]]"); ta.dispatchEvent(new Event("input"));
+        });
+      };
+      ta.oninput = () => { fit(); showLinks(); $("cgo").disabled = !ta.value.trim(); saveDraft(); if (!C.editing) $("cdraft").textContent = ta.value ? "Draft saved on this phone" : ""; };
+      loc.oninput = () => { C.userPicked = true; saveDraft(); };
+      $("clink").onclick = () => {
+        const a = ta.selectionStart, b = ta.selectionEnd; if (a === b) { ta.focus(); return toast("Select the words to link first"); }
+        const raw = ta.value.slice(a, b), sel = raw.trim(); if (!sel || sel.includes("\n")) return;
+        ta.value = ta.value.slice(0, a) + raw.replace(sel, "[[" + sel + "]]") + ta.value.slice(b); ta.dispatchEvent(new Event("input")); ta.focus();
+      };
+      // Speech: hold to talk, words land where the cursor is.
+      const mic = $("cmic");
+      if (mic) {
+        let rec = null, base = "";
+        const stop = () => { if (rec) { try { rec.stop(); } catch (_) {} } mic.classList.remove("on"); mic.querySelector("span").textContent = "Hold to speak"; };
+        mic.onpointerdown = ev => {
+          ev.preventDefault();
+          rec = new SR(); rec.lang = "en-GB"; rec.interimResults = true; rec.continuous = true;
+          base = ta.value.replace(/\s*$/, ""); let finals = "";
+          rec.onresult = r => {
+            let interim = "";
+            for (let i = r.resultIndex; i < r.results.length; i++) { const t = r.results[i][0].transcript; if (r.results[i].isFinal) finals += t; else interim += t; }
+            const said = (finals + interim).trim(); const cap = said && !base ? said[0].toUpperCase() + said.slice(1) : said;
+            ta.value = (base + (base && cap ? " " : "") + cap); ta.dispatchEvent(new Event("input"));
+          };
+          rec.onerror = r => { stop(); if (r.error === "not-allowed") toast("Microphone access is off for this site"); };
+          rec.onend = () => { mic.classList.remove("on"); mic.querySelector("span").textContent = "Hold to speak"; };
+          try { rec.start(); mic.classList.add("on"); mic.querySelector("span").textContent = "Listening"; } catch (_) { stop(); }
+        };
+        mic.onpointerup = stop; mic.onpointerleave = stop; mic.onpointercancel = stop;
+      }
+      // Tags
+      const allTags = [...new Set(rows.flatMap(x => x.tags || []))].sort();
+      const drawTags = () => {
+        $("ctags").innerHTML = C.tags.map(t => `<button class="chip tagx" data-t="${esc(t)}">#${esc(t)} ×</button>`).join("");
+        $("ctags").querySelectorAll("button").forEach(b => b.onclick = () => { C.tags = C.tags.filter(t => t !== b.dataset.t); drawTags(); saveDraft(); });
+      };
+      const tagIn = $("ctag");
+      const sugTags = () => {
+        const n = normalizeTag(tagIn.value);
+        const m = n ? allTags.filter(t => t.includes(n) && !C.tags.includes(t)).slice(0, 6) : [];
+        $("ctsug").innerHTML = m.map(t => `<button type="button" data-t="${esc(t)}">#${esc(t)}</button>`).join("");
+        $("ctsug").querySelectorAll("button").forEach(b => b.onmousedown = ev => { ev.preventDefault(); C.tags = mergeTags(C.tags, b.dataset.t); tagIn.value = ""; drawTags(); sugTags(); saveDraft(); });
+      };
+      tagIn.oninput = sugTags;
+      tagIn.onkeydown = ev => {
+        if (ev.key === "Enter" || ev.key === ",") { ev.preventDefault(); if (tagIn.value.trim()) { C.tags = mergeTags(C.tags, tagIn.value); tagIn.value = ""; drawTags(); sugTags(); saveDraft(); } }
+        else if (ev.key === "Backspace" && !tagIn.value && C.tags.length) { C.tags.pop(); drawTags(); saveDraft(); }
+      };
+      tagIn.onblur = () => { if (tagIn.value.trim()) { C.tags = mergeTags(C.tags, tagIn.value); tagIn.value = ""; drawTags(); saveDraft(); } $("ctsug").innerHTML = ""; };
+      drawTags();
+      // Photos
+      if (caps.photos) {
+        drawThumbs();
+        $("cfile").onchange = async ev => {
+          const files = [...ev.target.files]; ev.target.value = "";
+          let orig = 0, tot = 0; $("csize").textContent = "Shrinking…";
+          for (const f of files) {
+            const full = await shrinkPhoto(f, 1600, .8), thumb = await shrinkPhoto(f, 480, .72);
+            if (!full || !thumb) { toast("Couldn't read " + f.name); continue; }
+            C.fresh.push({ full, thumb, url: URL.createObjectURL(thumb.blob) }); orig += f.size; tot += full.blob.size + thumb.blob.size;
+          }
+          drawThumbs();
+          $("csize").textContent = !orig ? "" : tot < orig ? `Shrunk on this phone from ${kb(orig)} to ${kb(tot)} before upload.` : `Ready to upload, ${kb(tot)} in all.`;
+        };
+      }
+      // Seal
+      const sl = $("cseal");
+      if (sl) {
+        const t = new Date(NOW); t.setDate(t.getDate() + 1); sl.min = isoDay(t);
+        sl.onchange = () => {
+          const v = sl.value; $("csealx").hidden = !v; $("cgo").textContent = v ? "Seal it" : "Log it";
+          $("csealnote").textContent = v ? `Sealed until ${fShort(new Date(v + "T00:00"))}. Nobody can read or edit it before then, you included.` : "Optional. A sealed entry shows in the feed but nobody can read it until that day.";
+        };
+        $("csealx").onclick = () => { sl.value = ""; sl.onchange(); };
+      }
+      $("cgps").onclick = getLocation;
+      $("ccancel").onclick = () => closeCompose(false);
+      $("cgo").onclick = () => closeCompose(true);
+      if (C.coords) drawPinMap();
+      lockScroll(true);
+      ta.dispatchEvent(new Event("input"));
+      if (!e && d && (d.text || d.location)) $("cdraft").textContent = "Draft restored from last time";
+      if (e) $("cdraft").textContent = "";
+      if (instant) { ov.style.display = "block"; ov.scrollTop = 0; }
+      else if (fromEl) grow(ov, rectClip(fromEl.getBoundingClientRect()));
+      else {
+        ov.style.display = "block"; ov.scrollTop = 0;
+        const b = ov.querySelector(".body"); b.style.opacity = 0;
+        const p = $("plus").getBoundingClientRect(), cx = p.left + p.width / 2, cy = p.top + p.height / 2;
+        const an = ov.animate([{ clipPath: `circle(0px at ${cx}px ${cy}px)` }, { clipPath: `circle(${Math.hypot(innerWidth, innerHeight)}px at ${cx}px ${cy}px)` }], { duration: reduce() ? 1 : 560, easing: EASE });
+        $("plus").animate([{ transform: "rotate(0)" }, { transform: "rotate(45deg)" }], { duration: 300, easing: EASE });
+        an.onfinish = () => { b.style.opacity = ""; b.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: reduce() ? 1 : 260, easing: "ease-out" }); };
+      }
+      setTimeout(() => { fit(); if (!e) ta.focus(); }, fromEl || instant ? 100 : 600);
+    }
+    function drawThumbs() {
+      const box = $("cthumbs"); if (!box) return;
+      const kept = C.kept.map((p, i) => `<div><img data-k="${i}" alt=""><button data-kept="${i}" aria-label="Remove photo">×</button></div>`).join("");
+      const fresh = C.fresh.map((p, i) => `<div><img src="${p.url}" alt=""><button data-fresh="${i}" aria-label="Remove photo">×</button></div>`).join("");
+      box.innerHTML = kept + fresh;
+      if (C.kept.length) signed(C.kept.map(p => p.path_thumb)).then(urls => box.querySelectorAll("img[data-k]").forEach(im => { im.src = urls[+im.dataset.k] || ""; }));
+      box.querySelectorAll("[data-kept]").forEach(b => b.onclick = () => { C.removed.push(C.kept.splice(+b.dataset.kept, 1)[0]); drawThumbs(); });
+      box.querySelectorAll("[data-fresh]").forEach(b => b.onclick = () => { URL.revokeObjectURL(C.fresh[+b.dataset.fresh].url); C.fresh.splice(+b.dataset.fresh, 1); drawThumbs(); });
+    }
+
+    // GPS: watch for a few seconds so the phone's first coarse fix can settle.
+    function getLocation() {
+      if (!navigator.geolocation) { $("cloc").value = "Location not supported"; return; }
+      stopWatching(); const btn = $("cgps").querySelector("span"); btn.textContent = "Locating…";
+      let best = null, done = false;
+      const finish = () => {
+        if (done) return; done = true; stopWatching();
+        if (!$("cgps")) return;
+        btn.textContent = "Refresh";
+        if (best) labelFor(best.lat, best.lng, best.acc); else toast("Could not get a location");
+      };
+      const id = navigator.geolocation.watchPosition(pos => {
+        const fix = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy) };
+        if (!best || fix.acc < best.acc) { best = fix; C.coords = fix; drawPinMap(); }
+        if (fix.acc <= 20) finish();
+      }, err => { if (err.code === 1) { done = true; stopWatching(); btn.textContent = "Use GPS"; toast("Location access is off for this site"); } },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+      const timer = setTimeout(finish, 12000);
+      geoWatch = () => { navigator.geolocation.clearWatch(id); clearTimeout(timer); };
+    }
+    async function labelFor(lat, lng, acc) {
+      const seq = ++geoSeq; C.userPicked = false;
+      const remembered = rememberedNearby(rows, lat, lng), myArea = rememberedArea(rows, lat, lng);
+      let parts = EMPTY_PARTS, places = { venues: [], areas: [] }, status = "loading";
+      const apply = () => {
+        if (seq !== geoSeq || !C) return;
+        const pick = chooseLabel({ parts, ...places, remembered, myArea, accuracy: acc });
+        C.nearby = { status, ...places, remembered, myArea, spot: pick.spot, area: pick.area };
+        if (!C.userPicked && $("cloc")) { $("cloc").value = pick.label || coordLabel(lat, lng); $("cloc").dispatchEvent(new Event("input")); C.userPicked = false; }
+        drawNearby();
+      };
+      apply();
+      const geo = reverseGeocode(lat, lng).then(p => { parts = p; }, () => {}).then(apply);
+      const near = nearbyPlaces(lat, lng).then(p => { places = p; status = "ready"; }, () => { status = "error"; });
+      await geo; await near; apply();
+    }
+    function drawPinMap() {
+      const w = $("cmapw"); if (!w || !C.coords || !window.L) return;
+      if (!pinMap || !document.body.contains(pinMap.getContainer())) {
+        w.innerHTML = `<div class="loc-map" id="cmap"></div><div class="loc-meta"><span id="cacc"></span><button class="tbtn" id="cunpin" type="button">Remove pin</button></div><div id="cnear"></div>`;
+        pinMap = L.map("cmap", { zoomControl: false }).setView([C.coords.lat, C.coords.lng], 17);
+        pinMap.attributionControl.setPrefix(false);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(pinMap);
+        pinRing = L.circle([C.coords.lat, C.coords.lng], { radius: C.coords.acc || 0, stroke: false, fillColor: "#0e0e10", fillOpacity: .12 }).addTo(pinMap);
+        pinMarker = L.marker([C.coords.lat, C.coords.lng], { draggable: true, icon: L.divIcon({ className: "", html: '<div class="loc-pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(pinMap);
+        const moved = ll => { stopWatching(); C.coords = { lat: ll.lat, lng: ll.lng, acc: null }; drawPinMap(); labelFor(ll.lat, ll.lng, null); };
+        pinMarker.on("dragend", () => moved(pinMarker.getLatLng()));
+        pinMap.on("click", ev => moved(ev.latlng));
+        $("cunpin").onclick = () => { stopWatching(); geoSeq++; C.coords = null; pinMap.remove(); pinMap = null; w.innerHTML = ""; $("cgps").querySelector("span").textContent = "Use GPS"; };
+      }
+      const ll = [C.coords.lat, C.coords.lng];
+      pinMarker.setLatLng(ll); pinRing.setLatLng(ll).setRadius(C.coords.acc || 0);
+      if (!pinMap.getBounds().pad(-0.2).contains(ll)) pinMap.panTo(ll);
+      $("cacc").textContent = (C.coords.acc != null ? `GPS ±${C.coords.acc} m` : "Pin set by hand") + " · tap or drag to adjust";
+    }
+    function drawNearby() {
+      const box = $("cnear"); if (!box || !C) return;
+      const n = C.nearby, locv = $("cloc").value;
+      const chips = (label, list) => list.length ? `<span class="lab2">${label}</span><div class="nchips">${list.map(([text, value, dist, patch]) => `<button class="chip ${locv === value ? "on" : ""}" data-v="${esc(value)}" data-p='${esc(JSON.stringify(patch || {}))}'>${esc(text)}${dist != null ? ` <span class="nd">${dist < 1000 ? dist + " m" : (dist / 1000).toFixed(1) + " km"}</span>` : ""}</button>`).join("")}</div>` : "";
+      box.innerHTML =
+        chips("YOU'VE BEEN HERE", n.remembered.map(p => [p.name, p.name, p.dist])) +
+        chips("NEARBY PLACES", n.venues.map(p => { const area = n.myArea || p.district || n.area; return [p.name, joinLabel(p.name, area), p.dist, { spot: p.name, area }]; })) +
+        chips("AREA", n.areas.map(a => [a.name, joinLabel(n.spot, a.name), a.dist, { area: a.name }])) +
+        (n.status === "loading" ? `<div class="loc-meta"><span>Finding nearby places…</span></div>` : "") +
+        (n.status === "error" ? `<div class="loc-meta"><span>Nearby places unavailable</span><button class="tbtn" id="cretry" type="button">Retry</button></div>` : "");
+      box.querySelectorAll("[data-v]").forEach(b => b.onclick = () => {
+        C.userPicked = true; Object.assign(C.nearby, JSON.parse(b.dataset.p || "{}"));
+        $("cloc").value = b.dataset.v; $("cloc").dispatchEvent(new Event("input")); drawNearby();
+      });
+      const r = $("cretry"); if (r) r.onclick = () => labelFor(C.coords.lat, C.coords.lng, C.coords.acc);
+    }
+
+    async function fetchWeather(lat, lng) {
+      const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 5000);
+      try {
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&current=temperature_2m,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=1`, { signal: ctrl.signal });
+        const j = await r.json();
+        // Open-Meteo gives local times without an offset; attach it so the
+        // stored times mean the same thing on any phone.
+        const off = j.utc_offset_seconds || 0, sign = off < 0 ? "-" : "+", a = Math.abs(off);
+        const z = sign + String(Math.floor(a / 3600)).padStart(2, "0") + ":" + String(Math.floor(a % 3600 / 60)).padStart(2, "0");
+        return { t: j.current.temperature_2m, code: j.current.weather_code, sunrise: j.daily.sunrise[0] + ":00" + z, sunset: j.daily.sunset[0] + ":00" + z, at: new Date().toISOString() };
+      } catch (_) { return null; } finally { clearTimeout(t); }
+    }
+
+    let saving = false;
+    async function closeCompose(save) {
+      const ov = $("compose");
+      stopWatching();
+      const finishUI = to => { if (pinMap) { pinMap.remove(); pinMap = null; } lockScroll(false); shrink(ov, to, 480); C = null; };
+      const plusRect = () => { const p = $("plus").getBoundingClientRect(); return `circle(0px at ${p.left + p.width / 2}px ${p.top + p.height / 2}px)`; };
+      if (!save) {
+        C.fresh.forEach(p => URL.revokeObjectURL(p.url));
+        if (C.editing) { const s = document.querySelector(`#feed .slide[data-id="${C.editing.id}"]`); finishUI(s ? rectClip(s.getBoundingClientRect()) : plusRect()); }
+        else finishUI(plusRect());
+        return;
+      }
+      if (saving) return; saving = true;
+      const btn = $("cgo"), status = $("cstatus"); btn.disabled = true; btn.textContent = "Saving…";
+      const text = $("ctx").value.trim(), location = $("cloc").value.trim();
+      const payload = { text, location, tags: C.tags };
+      const extras = C.coords ? { lat: C.coords.lat, lng: C.coords.lng, accuracy: C.coords.acc } : { lat: null, lng: null, accuracy: null };
+      const sealV = $("cseal") && $("cseal").value;
+      const fail = msg => { saving = false; btn.disabled = false; btn.textContent = C.editing ? "Save changes" : sealV ? "Seal it" : "Log it"; status.textContent = msg; };
+      // Try the full row, then fall back for a database that hasn't had a
+      // migration yet: first without seal/weather, then without colour/coords.
+      async function write(build) {
+        let res;
+        for (const lv of [2, 1, 0]) {
+          if (lv === 2 && !(caps.seal && caps.extra)) continue;
+          if (lv === 1 && !caps.extra) continue;
+          res = await build(lv);
+          if (!res.error || !/column|schema cache/i.test(res.error.message || "")) return res;
+          if (lv === 2) caps.seal = false; else if (lv === 1) caps.extra = false;
         }
-        if (filterDateTo) {
-          const to = new Date(filterDateTo); to.setHours(23, 59, 59, 999);
-          if (new Date(entry.timestamp) > to) return false;
+        return res;
+      }
+      let saved;
+      if (C.editing) {
+        const { data, error } = await write(lv => db.from("entries").update(lv ? { ...payload, ...extras } : payload).eq("id", C.editing.id).select().single());
+        if (error) return fail("Could not save: " + error.message);
+        saved = data;
+      } else {
+        const weather = C.coords && caps.seal ? await fetchWeather(C.coords.lat, C.coords.lng) : null;
+        const base = { ...payload, id: C.id, timestamp: new Date().toISOString() };
+        const { data, error } = await write(lv => db.from("entries").insert(
+          lv === 2 ? { ...base, ...extras, colour: C.colour.name, seal_until: sealV ? new Date(sealV + "T00:00").toISOString() : null, weather }
+            : lv === 1 ? { ...base, ...extras, colour: C.colour.name } : base).select().single());
+        if (error) return fail("Could not save: " + error.message);
+        saved = data;
+        if (sealV && !caps.seal) toast("Saved, but not sealed: the database needs its update first");
+      }
+      // Photos: upload new ones, drop removed ones.
+      const id = saved.id;
+      let list = C.kept.slice();
+      if (C.removed.length) {
+        await db.from("entry_photos").delete().in("id", C.removed.map(p => p.id));
+        await db.storage.from(BUCKET).remove(C.removed.flatMap(p => [p.path_full, p.path_thumb])).catch(() => {});
+      }
+      for (let i = 0; i < C.fresh.length; i++) {
+        status.textContent = `Uploading photo ${i + 1} of ${C.fresh.length}…`;
+        const p = C.fresh[i], pid = newId(), ext = p.full.type === "image/webp" ? "webp" : "jpg";
+        const pf = `${id}/${pid}-full.${ext}`, pt = `${id}/${pid}-thumb.${ext}`;
+        const u1 = await db.storage.from(BUCKET).upload(pf, p.full.blob, { contentType: p.full.type, upsert: false });
+        const u2 = !u1.error && await db.storage.from(BUCKET).upload(pt, p.thumb.blob, { contentType: p.thumb.type, upsert: false });
+        if (u1.error || (u2 && u2.error)) { toast("A photo didn't upload: " + ((u1.error || u2.error).message || "error")); continue; }
+        const { data: row, error } = await db.from("entry_photos").insert({ id: pid, entry_id: id, position: list.length, path_full: pf, path_thumb: pt, width: p.full.w, height: p.full.h, bytes: p.full.blob.size }).select().single();
+        if (!error && row) list.push(row);
+        URL.revokeObjectURL(p.url);
+      }
+      photos.set(id, list.map((p, i) => ({ ...p, position: i })));
+      if (C.editing) rows = rows.map(x => x.id === id ? saved : x);
+      else { rows = [saved, ...rows]; store.set(DRAFT_KEY, ""); }
+      saving = false; recolour();
+      if (view !== "log") {
+        view = "log";
+        document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-log"));
+        document.querySelectorAll(".bi[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === "log"));
+      }
+      renderFeed();
+      if (!C.editing) scrollTo(0, 0);
+      requestAnimationFrame(() => {
+        const s = document.querySelector(`#feed .slide[data-id="${id}"]`);
+        if (s) { const r = s.getBoundingClientRect(); s.style.visibility = "hidden"; finishUI(rectClip(r)); setTimeout(() => { s.style.visibility = ""; }, 600); }
+        else finishUI(plusRect());
+      });
+    }
+    $("plus").onclick = () => { if ($("compose").style.display === "block") return; openCompose(null, null); };
+
+    /* ───────────────────────────  Time  ─────────────────────────── */
+    let tmode = "month", calM = new Date(NOW.getFullYear(), NOW.getMonth(), 1), yearShown = NOW.getFullYear();
+    function renderTime() {
+      $("cal").style.display = tmode === "month" ? "" : "none"; $("year").style.display = tmode === "year" ? "" : "none";
+      document.querySelectorAll("#tmode button").forEach(b => b.classList.toggle("on", b.dataset.m === tmode));
+      tmode === "month" ? renderCal() : renderYear();
+    }
+    document.querySelectorAll("#tmode button").forEach(b => b.onclick = () => { tmode = b.dataset.m; renderTime(); });
+    const dayMap = () => {
+      const m = new Map();
+      visible().slice().reverse().forEach(e => { const k = dayKey(T(e)); if (!m.has(k)) m.set(k, []); m.get(k).push(e); });
+      return m;
+    };
+    function renderCal() {
+      const m = dayMap(), cells = monthGrid(calM.getFullYear(), calM.getMonth()); let count = 0;
+      const html = cells.map(dt => {
+        if (!dt) return "<span></span>";
+        const list = m.get(dayKey(dt)) || []; count += list.length;
+        return `<button class="cc ${list.length ? "has" : ""} ${dayKey(dt) === dayKey(NOW) ? "today" : ""}" data-k="${dayKey(dt)}" ${list.length ? "" : "disabled"} title="${fD(dt)}"><span class="nn">${dt.getDate()}</span><span class="sw">${list.map(e => `<i style="background:${col(e).bg}"></i>`).join("")}</span></button>`;
+      }).join("");
+      $("cal").innerHTML = `<div class="cal-h"><h2>${formatMonth(calM)}</h2><div><button class="rb" id="cp" aria-label="Previous month">${I("left", 18)}</button><button class="rb" id="cn" aria-label="Next month">${I("right", 18)}</button></div></div>
+        <div class="dow">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => `<span>${d}</span>`).join("")}</div><div class="cg">${html}</div>
+        <div class="cf"><span>${count} ${count === 1 ? "entry" : "entries"} this month</span><span>Tap a day to open it</span></div>`;
+      $("cp").onclick = () => { calM = addMonths(calM, -1); renderCal(); };
+      $("cn").onclick = () => { calM = addMonths(calM, 1); renderCal(); };
+      $("cal").querySelectorAll(".cc.has").forEach(b => b.onclick = () => openDay(b.dataset.k));
+      let tx = null; const c = $("cal");
+      c.ontouchstart = e => { tx = e.changedTouches[0].clientX; };
+      c.ontouchend = e => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 50) { calM = addMonths(calM, dx < 0 ? 1 : -1); renderCal(); } };
+    }
+    function openDay(k) {
+      go("log", () => {
+        let sec = document.querySelector(`.dg[data-k="${k}"]`);
+        if (!sec) { shown = visible().length; renderFeed(); sec = document.querySelector(`.dg[data-k="${k}"]`); }
+        if (sec) scrollTo({ top: sec.getBoundingClientRect().top + scrollY - 56, behavior: "smooth" });
+      });
+    }
+    function yearStats(y) {
+      const all = visible().filter(e => T(e).getFullYear() === y), open = all.filter(e => !isSealed(e));
+      const chron = open.filter(e => e.lat != null && e.location).sort((a, b) => T(a) - T(b));
+      let km = 0; for (let i = 1; i < chron.length; i++) if (chron[i].location !== chron[i - 1].location) km += hav(chron[i - 1], chron[i]);
+      const top = arr => { const c = {}; arr.forEach(x => { c[x] = (c[x] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0] || ["", 0]; };
+      const bd = top(open.map(e => dayKey(T(e)))), bdd = bd[0] ? new Date(...bd[0].split("-").map(Number)) : null;
+      const ml = top(open.flatMap(e => linksOf(e.text))), mp = top(open.filter(e => e.location).map(e => spotOf(e.location))), mm = top(open.map(e => T(e).getMonth()));
+      const pics = open.reduce((s, e) => s + picsOf(e).length, 0), sealed = all.filter(isSealed).length;
+      return { all, km: Math.round(km * 1.25), bd, bdd, ml, mp, mm, pics, sealed };
+    }
+    function renderYear() {
+      const y = yearShown, m = dayMap(), st = yearStats(y), days = new Set(st.all.map(e => dayKey(T(e)))).size;
+      let rowsH = "";
+      for (let mo = 0; mo < 12; mo++) {
+        let cells = ""; const dim = new Date(y, mo + 1, 0).getDate();
+        for (let d = 1; d <= 31; d++) {
+          if (d > dim) { cells += '<span class="yc none"></span>'; continue; }
+          const dt = new Date(y, mo, d), list = m.get(dayKey(dt)) || [];
+          cells += `<button class="yc ${dt > NOW ? "future" : ""}" data-k="${dayKey(dt)}" ${list.length ? "" : "disabled"} title="${fD(dt)}${list.length ? " · " + list.length + (list.length > 1 ? " entries" : " entry") : ""}">${list.map(e => `<i style="background:${col(e).bg}"></i>`).join("")}</button>`;
         }
+        rowsH += `<div class="mr"><b>${new Date(y, mo, 1).toLocaleDateString("en-GB", { month: "short" })}</b>${cells}</div>`;
+      }
+      const tiles = [
+        [st.km.toLocaleString("en-GB"), "km travelled", "about, between the places you logged"],
+        [st.bd[1] ? st.bd[1] + " entries" : "None", "Busiest day", st.bdd ? st.bdd.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : ""],
+        [st.ml[0] ? `<i>${esc(st.ml[0])}</i>` : "None yet", "Most mentioned", st.ml[1] ? st.ml[1] + " entries" : "Link words with [[ ]]"],
+        [st.mp[0] ? esc(st.mp[0]) : "None", "Most visited", st.mp[1] ? st.mp[1] + " entries" : ""],
+        [st.mm[1] ? new Date(y, +st.mm[0], 1).toLocaleDateString("en-GB", { month: "long" }) : "None", "Biggest month", st.mm[1] ? st.mm[1] + " entries" : ""],
+        [String(st.pics), "Photos", st.sealed ? `${st.sealed} letter${st.sealed > 1 ? "s" : ""} still sealed` : ""]];
+      $("year").innerHTML = `<div class="yr"><div class="yr-h"><h2>${y} in colour</h2><div><button class="rb" id="yp" aria-label="Previous year">${I("left", 18)}</button><button class="rb" id="yn" aria-label="Next year" ${y >= NOW.getFullYear() ? "disabled" : ""}>${I("right", 18)}</button></div></div>
+        <p>${st.all.length} entries across ${days} days. Each square is a day, each stripe an entry in its own colour.</p></div>
+        <div class="ystats">${tiles.map(([b, s, em]) => `<div class="ys"><span>${s}</span><b class="${b.replace(/<[^>]+>/g, "").length > 16 ? "long" : ""}">${b}</b>${em ? `<em>${em}</em>` : ""}</div>`).join("")}</div>
+        <div class="poster">${rowsH}</div><div class="ylg"><span>1</span><span>Tap a day to open it</span><span>31</span></div>`;
+      $("yp").onclick = () => { yearShown--; renderYear(); };
+      $("yn").onclick = () => { if (yearShown < NOW.getFullYear()) { yearShown++; renderYear(); } };
+      $("year").querySelectorAll(".yc:not(:disabled):not(.none)").forEach(b => b.onclick = () => openDay(b.dataset.k));
+    }
+
+    /* ─────────────────────  Sheets: links and places  ───────────────────── */
+    function miniList(list) {
+      return list.map(e => `<div class="post"><div ${slideAttrs(e)}>${band(e, null, true)}</div></div>`).join("");
+    }
+    function sheet(title, sub, rel, list) {
+      const t = $("thread");
+      t.innerHTML = `<div class="hd2"><div><h3>${title}</h3><div class="sub">${sub}</div></div><button class="ib" id="thx" aria-label="Close">${I("x")}</button></div>${rel}<div class="list">${miniList(list)}</div>`;
+      t.classList.add("on"); lockScroll(true); t.querySelector(".list").scrollTop = 0;
+      $("thx").onclick = closeSheet;
+      t.querySelectorAll(".slide").forEach(s => s.onclick = ev => {
+        const lk = ev.target.closest(".lk"); if (lk) return openThread(lk.dataset.l);
+        const tg = ev.target.closest(".tagb"); if (tg) { closeSheet(); return openSearch({ tag: tg.dataset.t }); }
+        closeSheet(); openEntry(s.dataset.id, s);
+      });
+      t.querySelectorAll(".rel [data-l]").forEach(b => b.onclick = () => openThread(b.dataset.l));
+    }
+    function closeSheet() { $("thread").classList.remove("on"); if ($("entry").style.display !== "block") lockScroll(false); }
+    const since = list => { const f = list[list.length - 1]; return f ? " since " + T(f).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : ""; };
+    function openThread(l) {
+      const lo = l.toLowerCase(), list = visible().filter(e => !isSealed(e) && linksOf(e.text).some(x => x.toLowerCase() === lo));
+      const co = {}; list.forEach(e => linksOf(e.text).forEach(x => { if (x.toLowerCase() !== lo) co[x] = (co[x] || 0) + 1; }));
+      const top = Object.entries(co).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const pl = {}; list.forEach(e => { if (e.location) pl[e.location] = (pl[e.location] || 0) + 1; });
+      const tp = Object.entries(pl).sort((a, b) => b[1] - a[1])[0];
+      sheet(`<i>${esc(l)}</i>`, `${list.length} ${list.length === 1 ? "entry" : "entries"}${since(list)}${tp ? " · mostly at " + esc(tp[0]) : ""}`,
+        top.length ? `<div class="rel">Often with ${top.map(([x, n]) => `<button class="chip" data-l="${esc(x)}"><i>${esc(x)}</i> <span class="nd">${n}</span></button>`).join("")}</div>` : "", list);
+    }
+    function openPlace(l) {
+      const list = visible().filter(e => e.location === l);
+      const lk = {}; list.filter(e => !isSealed(e)).forEach(e => linksOf(e.text).forEach(x => { lk[x] = (lk[x] || 0) + 1; }));
+      const top = Object.entries(lk).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      sheet(esc(spotOf(l) || l), `${esc(townOf(l))} · ${list.length} ${list.length === 1 ? "entry" : "entries"}${since(list)}`,
+        top.length ? `<div class="rel">Talked about here ${top.map(([x, n]) => `<button class="chip" data-l="${esc(x)}"><i>${esc(x)}</i> <span class="nd">${n}</span></button>`).join("")}</div>` : "", list);
+    }
+
+    /* ───────────────────────────  Places  ─────────────────────────── */
+    let psort = "count", selJ = null, placesMap = null, clusterLayer = null, journeyLayer = null;
+    function placeData() {
+      const m = new Map();
+      visible().forEach(e => {
+        if (!e.location) return;
+        if (!m.has(e.location)) m.set(e.location, { l: e.location, lat: null, lng: null, list: [] });
+        const p = m.get(e.location); p.list.push(e);
+        if (p.lat == null && e.lat != null) { p.lat = e.lat; p.lng = e.lng; }
+      });
+      return [...m.values()];
+    }
+    function renderPlaces() {
+      if (placesMap) { placesMap.remove(); placesMap = null; }
+      const ps = placeData(), towns = new Map();
+      ps.forEach(p => { const t = townOf(p.l); if (!towns.has(t)) towns.set(t, []); towns.get(t).push(p); });
+      const total = ps.reduce((n, p) => n + p.list.length, 0), mapped = ps.filter(p => p.lat != null);
+      const sorter = psort === "count" ? (a, b) => b.list.length - a.list.length : (a, b) => T(b.list[0]) - T(a.list[0]);
+      const tlist = [...towns.entries()].map(([t, arr]) => ({ t, arr: arr.sort(sorter), n: arr.reduce((k, p) => k + p.list.length, 0), last: Math.max(...arr.map(p => +T(p.list[0]))) }))
+        .sort(psort === "count" ? (a, b) => b.n - a.n : (a, b) => b.last - a.last);
+      const js = journeysOf(visible());
+      if (selJ && !js.some(j => j.k === selJ)) selJ = null;
+      $("places").innerHTML = `<div class="pl-h"><h2>Places</h2><p>${ps.length} places in ${towns.size} areas, ${total} entries with a location.</p></div>
+        ${mapped.length ? `<div class="pmap" id="pmapL"><button class="mfit" id="zfit" aria-label="Show all places">${I("pin", 16, 1.8)}</button></div>
+        <p class="pnote">Every dot is an entry in its own colour. Tap a cluster to zoom in, tap a place to open it.</p>` : `<p class="pnote">Use GPS when you write an entry and its place will appear on a map here.</p>`}
+        ${js.length ? `<div class="jl"><h3>${I("route", 18)}Journeys<button class="jclear" id="jclear" ${selJ ? "" : "hidden"}>Show all places</button></h3><div class="jrow">${js.slice(0, 30).map(j => `<button class="jc ${selJ === j.k ? "on" : ""}" data-k="${j.k}"><small>${j.d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</small><b>${esc(townOf(j.stops[0].l))} → ${esc(townOf(j.stops[j.stops.length - 1].l))}</b><span class="js">${j.list.map(e => `<i style="background:${col(e).bg}"></i>`).join("")}</span><span>${j.stops.length} stops · about ${j.km} km</span></button>`).join("")}</div></div>` : ""}
+        ${ps.length ? `<div class="ptools"><div class="seg2" id="psort"><button data-s="count" class="${psort === "count" ? "on" : ""}">Most entries</button><button data-s="recent" class="${psort === "recent" ? "on" : ""}">Recent</button></div></div>` : `<div class="empty">No places yet.</div>`}
+        ${tlist.map(t => `<section><div class="town"><b>${esc(t.t)}</b><span>${t.n} entries</span></div>${t.arr.map(p => `<button class="place" data-l="${esc(p.l)}"><span class="nm">${esc(spotOf(p.l) || p.l)}</span><span class="ct">${p.list.length}</span><span class="lv">Last ${T(p.list[0]).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span><span></span><span class="strip">${p.list.slice(0, 40).map(e => `<i style="background:${col(e).bg}"></i>`).join("")}</span></button>`).join("")}</section>`).join("")}`;
+      $("places").querySelectorAll(".place").forEach(b => b.onclick = () => openPlace(b.dataset.l));
+      const so = $("psort"); if (so) so.querySelectorAll("button").forEach(b => b.onclick = () => { psort = b.dataset.s; renderPlaces(); });
+      $("places").querySelectorAll(".jc").forEach(b => b.onclick = () => {
+        selJ = selJ === b.dataset.k ? null : b.dataset.k;
+        $("places").querySelectorAll(".jc").forEach(x => x.classList.toggle("on", x.dataset.k === selJ));
+        $("jclear").hidden = !selJ; showJourney(js); if (selJ && $("pmapL")) $("pmapL").scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      const jc = $("jclear"); if (jc) jc.onclick = () => { selJ = null; $("places").querySelectorAll(".jc").forEach(x => x.classList.remove("on")); jc.hidden = true; showJourney(js); };
+      if (mapped.length && window.L) buildPlacesMap(mapped, js);
+    }
+    function clusterIcon(c, small) {
+      const dr = small ? 2.4 : 3, gap = small ? 5.4 : 6.6, cap = small ? 70 : 120;
+      const ents = c.ps.flatMap(p => p.list).sort((a, b) => T(b) - T(a)).slice(0, cap);
+      const rad = gap * .62 * Math.sqrt(ents.length) + dr + 5, size = Math.ceil(rad * 2 + 2), mid = size / 2;
+      const dots = ents.map((e, j) => { const a = j * 2.39996, r = gap * Math.sqrt(j) * .62; return `<circle cx="${(mid + r * Math.cos(a)).toFixed(1)}" cy="${(mid + r * Math.sin(a)).toFixed(1)}" r="${dr}" fill="${col(e).bg}"/>`; }).join("");
+      const name = c.ps.length > 1 ? `${townOf(c.ps[0].l)}, ${c.ps.length} places ·` : (spotOf(c.ps[0].l) || c.ps[0].l);
+      return L.divIcon({ className: "clu", iconSize: [size, size], iconAnchor: [mid, mid],
+        html: `<svg width="${size}" height="${size}"><circle cx="${mid}" cy="${mid}" r="${rad}" class="clu-bg"/>${dots}</svg><span class="clu-l" style="top:${size + 2}px">${esc(name)} ${c.n}</span>` });
+    }
+    function buildPlacesMap(mapped, js) {
+      const el = $("pmapL"), small = el.clientWidth < 500;
+      placesMap = L.map(el, { zoomControl: true, attributionControl: true, scrollWheelZoom: true });
+      placesMap.attributionControl.setPrefix(false);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(placesMap);
+      clusterLayer = L.layerGroup().addTo(placesMap); journeyLayer = L.layerGroup().addTo(placesMap);
+      const allB = L.latLngBounds(mapped.map(p => [p.lat, p.lng]));
+      const fitAll = () => placesMap.fitBounds(allB.pad(.15), { maxZoom: 15, padding: [40, 50] });
+      const draw = () => {
+        clusterLayer.clearLayers();
+        const cap = small ? 70 : 120, gap = small ? 5.4 : 6.6, dr = small ? 2.4 : 3, rOf = n => gap * .62 * Math.sqrt(Math.min(n, cap)) + dr + 5;
+        const cl = [];
+        mapped.slice().sort((a, b) => b.list.length - a.list.length).forEach(p => {
+          const pt = placesMap.latLngToLayerPoint([p.lat, p.lng]);
+          const c = cl.find(c => c.pt.distanceTo(pt) < rOf(c.n) + rOf(p.list.length) + 26);
+          if (c) { c.ps.push(p); c.n += p.list.length; } else cl.push({ pt, ps: [p], n: p.list.length, lat: p.lat, lng: p.lng });
+        });
+        cl.forEach(c => {
+          const m = L.marker([c.lat, c.lng], { icon: clusterIcon(c, small), keyboard: true }).addTo(clusterLayer);
+          m.on("click", () => {
+            if (c.ps.length > 1 && placesMap.getZoom() < 18) placesMap.fitBounds(L.latLngBounds(c.ps.map(p => [p.lat, p.lng])).pad(.3), { maxZoom: 18, animate: !reduce(), padding: [60, 60] });
+            else openPlace(c.ps[0].l);
+          });
+        });
+      };
+      placesMap.on("zoomend", draw);
+      $("zfit").onclick = ev => { ev.stopPropagation(); selJ = null; showJourney(js); };
+      L.DomEvent.disableClickPropagation($("zfit"));
+      placesMap._fitAll = fitAll; placesMap._draw = draw;
+      fitAll(); draw();
+      if (selJ) showJourney(js);
+    }
+    function showJourney(js) {
+      if (!placesMap) return;
+      journeyLayer.clearLayers();
+      const el = $("pmapL"); el.classList.toggle("jon", !!selJ);
+      const j = selJ && js.find(x => x.k === selJ);
+      if (!j) { placesMap._fitAll(); return; }
+      const ll = j.stops.map(s => [s.lat, s.lng]);
+      const cs = getComputedStyle(document.documentElement);
+      L.polyline(ll, { color: cs.getPropertyValue("--bg").trim(), weight: 8, opacity: .9, lineCap: "round", interactive: false }).addTo(journeyLayer);
+      L.polyline(ll, { color: cs.getPropertyValue("--ink").trim(), weight: 3, dashArray: "2 8", lineCap: "round", interactive: false }).addTo(journeyLayer);
+      j.stops.forEach((s, i) => {
+        const c = col(s.es[0]);
+        L.marker([s.lat, s.lng], { icon: L.divIcon({ className: "jstop", iconSize: [28, 28], iconAnchor: [14, 14], html: `<span style="background:${c.bg};color:${c.ink}">${i + 1}</span><em>${esc(spotOf(s.l) || s.l)} ${fT(T(s.es[0]))}</em>` }) })
+          .addTo(journeyLayer).on("click", () => openPlace(s.l));
+      });
+      placesMap.fitBounds(L.latLngBounds(ll).pad(.25), { maxZoom: 15, animate: !reduce(), padding: [50, 60] });
+    }
+
+    /* ───────────────────────────  Search  ─────────────────────────── */
+    let sPeriod = "", sTag = "";
+    function openSearch(opts) {
+      if (opts && opts.tag) { sTag = opts.tag; sPeriod = ""; }
+      $("search").classList.add("on"); lockScroll(true);
+      if (!opts) setTimeout(() => $("q").focus(), 250);
+      runSearch();
+    }
+    function closeSearch() { $("search").classList.remove("on"); if ($("entry").style.display !== "block") lockScroll(false); }
+    $("b-search").onclick = () => openSearch();
+    $("sclose").onclick = closeSearch;
+    const PER = [["today", "Today"], ["week", "This week"], ["month", "This month"], ["year", "This year"]];
+    function searchResults() {
+      const q = $("q").value.trim().toLowerCase(), from = $("sFrom").value, to = $("sTo").value;
+      return visible().filter(e => {
+        if (q && (isSealed(e) || !(plain(e.text).toLowerCase().includes(q) || (e.location || "").toLowerCase().includes(q)))) return false;
+        if (sTag && !(e.tags || []).includes(sTag)) return false;
+        const d = T(e);
+        if (from) { const f = new Date(from); f.setHours(0, 0, 0, 0); if (d < f) return false; }
+        if (to) { const t = new Date(to); t.setHours(23, 59, 59, 999); if (d > t) return false; }
         return true;
       });
-
-      // Derived from the entries already in hand — no second table, no extra query.
-      const allTags = useMemo(() => {
-        const set = new Set();
-        entries.forEach(e => (e.tags || []).forEach(t => set.add(t)));
-        return Array.from(set).sort();
-      }, [entries]);
-
-      // Assigned over every entry, not the filtered view: a post's colour must
-      // not change when you search. It also makes the compose preview exact,
-      // since the draft sits at the head of this same list.
-      const postColours = useMemo(() => assignPostColours(entries), [entries]);
-
-      // The draft is assigned as the newest post, which is exactly where it
-      // lands once saved. Its colour is then written to the row.
-      const draftColour = useMemo(() => {
-        if (!draftId) return null;
-        return assignPostColours([...entries, { id: draftId, timestamp: DRAFT_TIMESTAMP }]).get(draftId);
-      }, [draftId, entries]);
-
-      const composeColour = editingEntry ? postColours.get(editingEntry.id) : draftColour;
-
-      // Calendar reads the same unfiltered list and the same colour map as the
-      // feed, so a day's stripes always match the posts behind them.
-      const byDay = useMemo(() => entriesByDay(entries), [entries]);
-      const calCells = useMemo(
-        () => monthGrid(calMonth.getFullYear(), calMonth.getMonth()),
-        [calMonth.getFullYear(), calMonth.getMonth()]
-      );
-      const calMonthCount = calCells.reduce(
-        (n, d) => n + (d ? (byDay.get(d.toDateString()) || []).length : 0), 0);
-
-      function openDay(date) {
-        const iso = isoDay(date);
-        setFilterDateFrom(iso); setFilterDateTo(iso);
-        setFilterText(""); setFilterLocation(""); setFilterTags([]);
-        setView("log");
-      }
-      function onCalTouchStart(e) { touchX.current = e.changedTouches[0].clientX; }
-      function onCalTouchEnd(e) {
-        if (touchX.current === null) return;
-        const dx = e.changedTouches[0].clientX - touchX.current;
-        touchX.current = null;
-        if (Math.abs(dx) > 50) setCalMonth(m => addMonths(m, dx < 0 ? 1 : -1));
-      }
-
-      const lookBack = useMemo(() => lookingBack(entries, now), [entries, now.toDateString()]);
-      const lookBackCount = lookBack.reduce((n, g) => n + g.entries.length, 0);
-
-      const activePreset = ["today", "week", "month", "year"].find(kind => {
-        const [from, to] = presetRange(kind, now);
-        return filterDateFrom === from && filterDateTo === to;
+    }
+    function runSearch() {
+      const q = $("q").value.trim();
+      const allTags = [...new Set(visible().flatMap(e => e.tags || []))].sort();
+      const active = PER.find(([k]) => { const [f, t] = presetRange(k, NOW); return $("sFrom").value === f && $("sTo").value === t; });
+      sPeriod = active ? active[0] : "";
+      $("schips").innerHTML = PER.map(([k, l]) => `<button class="chip ${sPeriod === k ? "on" : ""}" data-p="${k}">${l}</button>`).join("") +
+        allTags.map(t => `<button class="chip ${sTag === t ? "on" : ""}" data-t="${esc(t)}">#${esc(t)}</button>`).join("");
+      $("schips").querySelectorAll("[data-p]").forEach(b => b.onclick = () => {
+        const [f, t] = sPeriod === b.dataset.p ? ["", ""] : presetRange(b.dataset.p, NOW);
+        $("sFrom").value = f; $("sTo").value = t; runSearch();
       });
+      $("schips").querySelectorAll("[data-t]").forEach(b => b.onclick = () => { sTag = sTag === b.dataset.t ? "" : b.dataset.t; runSearch(); });
+      const any = q || sTag || $("sFrom").value || $("sTo").value, res = any ? searchResults() : [];
+      $("scnt").textContent = any ? `${res.length} of ${visible().length} entries` : `${visible().length} entries`;
+      $("sclear").hidden = !any;
+      $("sres").innerHTML = !any ? `<div class="empty">Type a word, a place or a tag.</div>` : !res.length ? `<div class="empty">Nothing matches.</div>` :
+        res.slice(0, 200).map(e => `<div class="post"><div ${slideAttrs(e)}>${band(e, q, true)}</div></div>`).join("") + (res.length > 200 ? `<div class="empty small">Showing the newest 200. Narrow the search to see more.</div>` : "");
+      $("sres").querySelectorAll(".slide").forEach(s => s.onclick = ev => {
+        const tg = ev.target.closest(".tagb"); if (tg) { sTag = tg.dataset.t; return runSearch(); }
+        closeSearch(); openEntry(s.dataset.id, s);
+      });
+    }
+    $("q").oninput = runSearch; $("sFrom").onchange = runSearch; $("sTo").onchange = runSearch;
+    $("sclear").onclick = () => { $("q").value = ""; $("sFrom").value = ""; $("sTo").value = ""; sTag = ""; runSearch(); };
+    const exportable = () => {
+      const any = $("q").value.trim() || sTag || $("sFrom").value || $("sTo").value;
+      return (any ? searchResults() : visible()).map(e => isSealed(e) ? { ...e, text: "(Sealed until " + fShort(sealOf(e)) + ")" } : e);
+    };
+    $("xmd").onclick = () => download("log-" + isoDay(new Date()) + ".md", "text/markdown", toMarkdown(exportable()));
+    $("xjson").onclick = () => download("log-" + isoDay(new Date()) + ".json", "application/json", JSON.stringify(exportable(), null, 2));
 
-      function applyPreset(kind) {
-        if (activePreset === kind) { setFilterDateFrom(""); setFilterDateTo(""); return; }
-        const [from, to] = presetRange(kind, now);
-        setFilterDateFrom(from); setFilterDateTo(to);
-      }
+    addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;
+      if ($("lb").style.display === "flex") return $("lb").style.display = "none";
+      if ($("thread").classList.contains("on")) return closeSheet();
+      if ($("search").classList.contains("on")) return closeSearch();
+      if ($("entry").style.display === "block") return closeEntry();
+      if ($("compose").style.display === "block" && C) return closeCompose(false);
+    });
 
-      function clearFilters() {
-        setFilterText(""); setFilterLocation(""); setFilterTags([]);
-        setFilterDateFrom(""); setFilterDateTo("");
-      }
-
-      function toggleFilterTag(tag) {
-        setFilterTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]);
-      }
-
-      function exportEntries(format) {
-        const stamp = isoDay(new Date());
-        if (format === "json") {
-          download("log-" + stamp + ".json", "application/json", JSON.stringify(filteredEntries, null, 2));
-        } else {
-          download("log-" + stamp + ".md", "text/markdown", toMarkdown(filteredEntries));
-        }
-      }
-
-      useEffect(() => {
-        db.auth.getSession().then(({ data: { session } }) => {
-          if (session && session.user.email !== OWNER_EMAIL) {
-            db.auth.signOut(); setSession(null);
-          } else { setSession(session); }
-          setAuthLoading(false);
-        });
-        const { data: { subscription } } = db.auth.onAuthStateChange((_event, session) => {
-          if (session && session.user.email !== OWNER_EMAIL) {
-            db.auth.signOut(); setSession(null);
-          } else { setSession(session); }
-        });
-        return () => subscription.unsubscribe();
-      }, []);
-
-      useEffect(() => {
-        const t = setInterval(() => setNow(new Date()), 1000);
-        return () => clearInterval(t);
-      }, []);
-
-      useEffect(() => {
-        if (!session) return;
-        async function fetchEntries() {
-          const { data, error } = await db.from("entries").select("*").order("timestamp", { ascending: false });
-          if (!error) setEntries(data || []);
-          setLoading(false);
-          if (!error && data && data.length) freezeColours(data);
-        }
-        fetchEntries();
-      }, [session]);
-
-      // Grow the compose box to its content instead of scrolling inside a fixed height.
-      useEffect(() => {
-        const el = textRef.current;
-        if (!el || view !== "write") return;
-        el.style.height = "auto";
-        el.style.height = el.scrollHeight + "px";
-      }, [text, view]);
-
-      useEffect(() => () => clearTimeout(confirmTimer.current), []);
-
-      // Rows saved before colours were stored get their current colour written
-      // once, so nothing they show can shift again later.
-      async function freezeColours(rows) {
-        if (!("colour" in rows[0])) { hasExtraColumns.current = false; return; }
-        if (colourFreezeRan.current) return;
-        colourFreezeRan.current = true;
-        const missing = rows.filter(r => !r.colour);
-        if (!missing.length) return;
-        const assigned = assignPostColours(rows);
-        const results = await Promise.all(missing.map(r =>
-          db.from("entries").update({ colour: assigned.get(r.id).name }).eq("id", r.id)));
-        const ok = new Set(missing.filter((r, i) => !results[i].error).map(r => r.id));
-        setEntries(prev => prev.map(e => ok.has(e.id) && !e.colour ? { ...e, colour: assigned.get(e.id).name } : e));
-      }
-
-      function stopWatching() {
-        if (geoWatch.current) { geoWatch.current(); geoWatch.current = null; }
-      }
-      useEffect(() => stopWatching, []);
-
-      async function labelFor(lat, lng, acc) {
-        const seq = ++geoSeq.current;
-        lastFix.current = { lat, lng, acc };
-        userPicked.current = false;
-        const remembered = rememberedNearby(entries, lat, lng);
-        const myArea = rememberedArea(entries, lat, lng);
-        let parts = EMPTY_PARTS, places = { venues: [], areas: [] }, status = "loading";
-        const apply = () => {
-          if (seq !== geoSeq.current) return;
-          const pick = chooseLabel({ parts, ...places, remembered, myArea, accuracy: acc });
-          setNearby({ status, ...places, remembered, myArea, spot: pick.spot, area: pick.area });
-          if (!userPicked.current) setLocation(pick.label || coordLabel(lat, lng));
-        };
-        apply();
-        const geo = reverseGeocode(lat, lng).then(p => { parts = p; }, () => {}).then(apply);
-        const ovp = nearbyPlaces(lat, lng).then(p => { places = p; status = "ready"; }, () => { status = "error"; });
-        await geo;
-        await ovp;
-        apply();
-      }
-
-      function retryNearby() {
-        const f = lastFix.current;
-        if (f) labelFor(f.lat, f.lng, f.acc);
-      }
-
-      function pickSuggestion(label, patch) {
-        userPicked.current = true;
-        if (patch) setNearby(n => ({ ...n, ...patch }));
-        setLocation(label);
-      }
-
-      // One getCurrentPosition call often returns the phone's first, coarse
-      // network fix (hundreds of metres out). Watching with high accuracy for a
-      // few seconds lets GPS settle; the best fix wins.
-      function getLocation() {
-        if (!navigator.geolocation) { setLocation("Geolocation not supported"); return; }
-        stopWatching();
-        setLocLoading(true);
-        let best = null;
-        let done = false;
-        const finish = () => {
-          if (done) return;
-          done = true;
-          stopWatching();
-          setLocLoading(false);
-          if (best) labelFor(best.lat, best.lng, best.acc);
-          else setLocation("Could not get location");
-        };
-        const id = navigator.geolocation.watchPosition(
-          pos => {
-            const fix = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy) };
-            if (!best || fix.acc < best.acc) { best = fix; setCoords(fix); }
-            if (fix.acc <= 20) finish();
-          },
-          err => {
-            if (err.code === 1) { done = true; stopWatching(); setLocLoading(false); setLocation("Location access denied"); }
-          },
-          { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
-        );
-        const timer = setTimeout(finish, 12000);
-        geoWatch.current = () => { navigator.geolocation.clearWatch(id); clearTimeout(timer); };
-      }
-
-      function movePin(lat, lng) {
-        stopWatching();
-        setLocLoading(false);
-        setCoords({ lat, lng, acc: null });
-        labelFor(lat, lng, null);
-      }
-
-      function clearPin() {
-        stopWatching();
-        geoSeq.current++;
-        setLocLoading(false);
-        setCoords(null);
-        setNearby(NO_NEARBY);
-      }
-
-      function startCompose() {
-        setEditingEntry(null);
-        setDraftId(newId());
-        setText(""); setLocation(""); setTags([]); clearPin();
-        setView("write");
-        setTimeout(() => textRef.current?.focus(), 80);
-      }
-
-      function startEdit(entry) {
-        setEditingEntry(entry);
-        setDraftId(null);
-        setText(entry.text);
-        setLocation(entry.location || "");
-        setTags(entry.tags || []);
-        clearPin();
-        if (entry.lat != null && entry.lng != null) setCoords({ lat: entry.lat, lng: entry.lng, acc: entry.accuracy ?? null });
-        setView("write");
-        setTimeout(() => textRef.current?.focus(), 80);
-      }
-
-      function cancelEdit() {
-        setEditingEntry(null);
-        setDraftId(null);
-        setText(""); setLocation(""); setTags([]); clearPin();
-        setView("log");
-      }
-
-      async function addEntry() {
-        if (!text.trim() || saving) return;
-        setSaving(true);
-        stopWatching();
-        const payload = { text: text.trim(), location: location.trim(), tags };
-        const extras = coords
-          ? { lat: coords.lat, lng: coords.lng, accuracy: coords.acc }
-          : { lat: null, lng: null, accuracy: null };
-        // Retry without the new columns if the migration hasn't been run, so
-        // saving never breaks; colour then falls back to the computed one.
-        async function write(build) {
-          let res = hasExtraColumns.current ? await build(true) : { error: { message: "column" } };
-          if (res.error && /column|schema cache/i.test(res.error.message || "")) {
-            hasExtraColumns.current = false;
-            res = await build(false);
-          }
-          return res;
-        }
-        if (editingEntry) {
-          const { data, error } = await write(full => db
-            .from("entries").update(full ? { ...payload, ...extras } : payload).eq("id", editingEntry.id)
-            .select().single());
-          if (error) { setSaving(false); alert("Could not save: " + error.message); return; }
-          if (data) setEntries(prev => prev.map(e => e.id === data.id ? data : e));
-          setEditingEntry(null);
-        } else {
-          const base = { ...payload, id: draftId || newId(), timestamp: new Date().toISOString() };
-          const colour = draftColour ? draftColour.name : null;
-          const { data, error } = await write(full => db
-            .from("entries").insert(full ? { ...base, ...extras, colour } : base)
-            .select().single());
-          if (error) { setSaving(false); alert("Could not save: " + error.message); return; }
-          if (data) {
-            setEntries(prev => [data, ...prev]);
-            setJustAdded(data.id);
-            setTimeout(() => setJustAdded(null), 2000);
-          }
-        }
-        setText(""); setLocation(""); setTags([]); clearPin(); setDraftId(null); setView("log"); setSaving(false);
-      }
-
-      // Two-step inline confirm rather than window.confirm — a system modal is
-      // jarring in an app otherwise typeset this carefully.
-      function requestDelete(id) {
-        clearTimeout(confirmTimer.current);
-        if (confirmDelete !== id) {
-          setConfirmDelete(id);
-          confirmTimer.current = setTimeout(() => setConfirmDelete(null), 3000);
-          return;
-        }
-        setConfirmDelete(null);
-        deleteEntry(id);
-      }
-
-      async function deleteEntry(id) {
-        const { error } = await db.from("entries").delete().eq("id", id);
-        if (!error) setEntries(prev => prev.filter(e => e.id !== id));
-      }
-
-      function filterByTag(tag) {
-        setFilterTags(prev => prev.includes(tag) ? prev : [...prev, tag]);
-        setFilterOpen(true);
-        setView("log");
-      }
-
-      function renderText(value) {
-        return highlightParts(value, filterText).map((part, i) =>
-          typeof part === "string" ? part : <mark key={i}>{part.match}</mark>
-        );
-      }
-
-      if (authLoading) return (
-        <div style={{ minHeight: "100vh", background: "var(--ground)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <span style={{ fontFamily: "var(--font-ui)", fontSize: 11, color: "var(--faint)", letterSpacing: "0.08em" }}>Loading...</span>
-        </div>
-      );
-      if (!session) return <LoginScreen />;
-
-      const grouped = groupByDate(filteredEntries);
-      const sortedDates = Object.keys(grouped).sort((a, b) => new Date(b) - new Date(a));
-      const showLookback = !hasActiveFilters && lookBackCount > 0;
-
-      const entriesTabLabel = entries.length === 0
-        ? "Entries"
-        : hasActiveFilters
-          ? `Entries (${filteredEntries.length}/${entries.length})`
-          : `Entries (${entries.length})`;
-
-      return (
-        <div className="app-wrap">
-          <div className="sticky-nav">
-            <div className="header">
-              <div className="bar-inner">
-                <div className="brand">
-                  <span className="wordmark">Log</span>
-                  <span className="live-clock">{formatTime(now)}</span>
-                </div>
-                <div className="header-right">
-                  <button className={`hdr-btn ${filterOpen ? "on" : ""}`} onClick={() => setFilterOpen(f => !f)}
-                    title="Search and filter" aria-label="Search and filter" aria-expanded={filterOpen}>
-                    <Icon name="search" />
-                    {hasActiveFilters && <span className="search-pip" />}
-                  </button>
-                  <button className="hdr-btn" onClick={cycleTheme}
-                    title={`Theme: ${theme}. Tap for ${theme === "auto" ? "light" : theme === "light" ? "dark" : "auto"}.`}
-                    aria-label={`Theme: ${theme}`}>
-                    <Icon name={theme === "light" ? "sun" : theme === "dark" ? "moon" : "auto"} />
-                  </button>
-                  <button className="hdr-btn signout-btn" onClick={() => db.auth.signOut()} title="Sign out" aria-label="Sign out">
-                    <Icon name="exit" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className={`filter-panel ${filterOpen ? "open" : ""}`}>
-              <div className="filter-clip">
-                <div className="filter-panel-inner">
-                  <div className="filter-row full" style={{ marginBottom: 18 }}>
-                    <div className="filter-field">
-                      <span className="micro-label">Period</span>
-                      <div className="chip-row" style={{ marginTop: 3 }}>
-                        {[["today", "Today"], ["week", "This week"], ["month", "This month"], ["year", "This year"]].map(([kind, label]) => (
-                          <button
-                            key={kind}
-                            className={`chip ${activePreset === kind ? "on" : ""}`}
-                            onClick={() => applyPreset(kind)}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="filter-row">
-                    <div className="filter-field">
-                      <span className="micro-label">From</span>
-                      <input
-                        type="date"
-                        className="field filter-input"
-                        value={filterDateFrom}
-                        max={filterDateTo || undefined}
-                        onChange={e => setFilterDateFrom(e.target.value)}
-                      />
-                    </div>
-                    <div className="filter-field">
-                      <span className="micro-label">To</span>
-                      <input
-                        type="date"
-                        className="field filter-input"
-                        value={filterDateTo}
-                        min={filterDateFrom || undefined}
-                        onChange={e => setFilterDateTo(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  <div className="filter-row full">
-                    <div className="filter-field">
-                      <span className="micro-label">Content</span>
-                      <input
-                        type="text"
-                        className="field filter-input"
-                        placeholder="Search entries..."
-                        value={filterText}
-                        onChange={e => setFilterText(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  <div className="filter-row full">
-                    <div className="filter-field">
-                      <span className="micro-label">Location</span>
-                      <input
-                        type="text"
-                        className="field filter-input"
-                        placeholder="Search locations..."
-                        value={filterLocation}
-                        onChange={e => setFilterLocation(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  {allTags.length > 0 && (
-                    <div className="filter-row full">
-                      <div className="filter-field">
-                        <span className="micro-label">Tags</span>
-                        <div className="chip-row" style={{ marginTop: 3 }}>
-                          {allTags.map(tag => (
-                            <button
-                              key={tag}
-                              className={`chip ${filterTags.includes(tag) ? "on" : ""}`}
-                              onClick={() => toggleFilterTag(tag)}
-                            >
-                              {tag}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  <div className="filter-footer">
-                    <span className="filter-summary">
-                      {hasActiveFilters
-                        ? `${filteredEntries.length} of ${entries.length} ${entries.length === 1 ? "entry" : "entries"}`
-                        : `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`}
-                    </span>
-                    <div className="filter-actions">
-                      <button className="text-btn" onClick={() => exportEntries("markdown")}>export .md</button>
-                      <span className="sep">·</span>
-                      <button className="text-btn" onClick={() => exportEntries("json")}>.json</button>
-                      {hasActiveFilters && <span className="sep">·</span>}
-                      {hasActiveFilters && <button className="accent-btn" onClick={clearFilters}>clear all</button>}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {view === "write" && (
-            <div
-              className="write-band"
-              style={composeColour ? { "--band": composeColour.bg, "--band-ink": composeColour.ink } : undefined}
-            >
-            <div className="write-panel">
-              <div className="date-row">
-                <span className="date-label">
-                  {editingEntry
-                    ? `Editing — ${formatDate(new Date(editingEntry.timestamp))}`
-                    : formatDate(now)}
-                </span>
-                {composeColour && <span className="colour-note"><span className="colour-dot" />{composeColour.name}</span>}
-              </div>
-              <textarea
-                ref={textRef}
-                className="textarea"
-                value={text}
-                onChange={e => setText(e.target.value)}
-                placeholder="What's happening right now?"
-                rows={6}
-              />
-              <div className="location-row">
-                <input
-                  className="field location-input"
-                  value={location}
-                  onChange={e => { userPicked.current = true; setLocation(e.target.value); }}
-                  placeholder="Location (optional)"
-                />
-                <button className="loc-btn" onClick={getLocation} disabled={locLoading}>
-                  <Icon name="gps" size={15} stroke={1.8} />
-                  {locLoading ? "Locating..." : coords ? "Refresh" : "Use GPS"}
-                </button>
-              </div>
-              {coords && (
-                <>
-                  <LocationMap coords={coords} onMove={movePin} />
-                  <div className="loc-meta">
-                    <span>
-                      {coords.acc != null ? `GPS ±${coords.acc} m` : "Pin set by hand"}
-                      {locLoading ? " · improving..." : " · tap or drag to adjust"}
-                    </span>
-                    <button className="text-btn" onClick={clearPin}>remove pin</button>
-                  </div>
-                  {nearby.remembered.length > 0 && (
-                    <div className="nearby">
-                      <span className="micro-label">You've been here</span>
-                      <div className="nearby-chips">
-                        {nearby.remembered.map(p => (
-                          <button key={p.name} className={`chip ${location === p.name ? "on" : ""}`}
-                            onClick={() => pickSuggestion(p.name)}>
-                            {p.name} <span className="nearby-dist">{p.dist} m</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {nearby.venues.length > 0 && (
-                    <div className="nearby">
-                      <span className="micro-label">Nearby places</span>
-                      <div className="nearby-chips">
-                        {nearby.venues.map(p => {
-                          const area = nearby.myArea || p.district || nearby.area;
-                          const label = joinLabel(p.name, area);
-                          return (
-                            <button key={p.name} className={`chip ${location === label ? "on" : ""}`}
-                              onClick={() => pickSuggestion(label, { spot: p.name, area })}>
-                              {p.name} <span className="nearby-dist">{p.dist} m</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                  {nearby.areas.length > 0 && (
-                    <div className="nearby">
-                      <span className="micro-label">Area</span>
-                      <div className="nearby-chips">
-                        {nearby.areas.map(a => {
-                          const label = joinLabel(nearby.spot, a.name);
-                          return (
-                            <button key={a.name} className={`chip ${nearby.area === a.name && location === label ? "on" : ""}`}
-                              onClick={() => pickSuggestion(label, { area: a.name })}>
-                              {a.name}
-                              <span className="nearby-dist">{a.dist < 1000 ? `${a.dist} m` : `${(a.dist / 1000).toFixed(1)} km`}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                  {nearby.status === "loading" && <div className="loc-meta"><span>Finding nearby places...</span></div>}
-                  {nearby.status === "error" && (
-                    <div className="loc-meta">
-                      <span>Nearby places unavailable</span>
-                      <button className="text-btn" onClick={retryNearby}>retry</button>
-                    </div>
-                  )}
-                </>
-              )}
-              <TagInput tags={tags} setTags={setTags} suggestions={allTags} />
-              <button className="solid-btn" onClick={addEntry} disabled={!text.trim() || saving}>
-                {saving ? "Saving..." : editingEntry ? "Save changes" : "Log it"}
-              </button>
-              {editingEntry && (
-                <button className="text-btn cancel-edit-btn" onClick={cancelEdit}>cancel</button>
-              )}
-            </div>
-            </div>
-          )}
-
-          {view === "calendar" && (
-            <div className="cal-panel" onTouchStart={onCalTouchStart} onTouchEnd={onCalTouchEnd}>
-              <div className="cal-head">
-                <span className="cal-title">{formatMonth(calMonth)}</span>
-                <div className="cal-nav">
-                  <button onClick={() => setCalMonth(m => addMonths(m, -1))} title="Previous month" aria-label="Previous month"><Icon name="left" size={18} /></button>
-                  <button onClick={() => setCalMonth(m => addMonths(m, 1))} title="Next month" aria-label="Next month"><Icon name="right" size={18} /></button>
-                </div>
-              </div>
-              <div className="cal-dow">
-                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => <span key={d}>{d}</span>)}
-              </div>
-              <div className="cal-grid">
-                {calCells.map((date, i) => {
-                  if (!date) return <span key={"blank" + i} className="cal-cell empty" />;
-                  const dayEntries = byDay.get(date.toDateString()) || [];
-                  const isToday = date.toDateString() === now.toDateString();
-                  const isSelected = filterDateFrom === isoDay(date) && filterDateTo === isoDay(date);
-                  return (
-                    <button
-                      key={date.toDateString()}
-                      className={`cal-cell ${dayEntries.length ? "has" : ""} ${isToday ? "today" : ""} ${isSelected ? "selected" : ""}`}
-                      onClick={() => dayEntries.length && openDay(date)}
-                      disabled={!dayEntries.length}
-                      title={dayEntries.length
-                        ? `${formatDate(date)} — ${dayEntries.length} ${dayEntries.length === 1 ? "entry" : "entries"}`
-                        : formatDate(date)}
-                    >
-                      <span className="cal-num">{date.getDate()}</span>
-                      <span className="cal-swatch">
-                        {dayEntries.map(entry => {
-                          const c = postColours.get(entry.id);
-                          return <span key={entry.id} className="cal-stripe"
-                            style={{ background: c ? c.bg : "transparent" }} />;
-                        })}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="cal-foot">
-                <span>{calMonthCount} {calMonthCount === 1 ? "entry" : "entries"} this month</span>
-                <span>Tap a day to open it</span>
-              </div>
-            </div>
-          )}
-
-          {view === "log" && (
-            <div className="log-panel">
-              {showLookback && (
-                <div className={`lookback ${lookbackOpen ? "lookback-open" : ""}`}>
-                  <button className="lookback-toggle" onClick={() => setLookbackOpen(o => !o)}>
-                    <span className="lb-left"><Icon name="history" size={18} />On this day</span>
-                    <span className="lb-right">{lookBackCount} {lookBackCount === 1 ? "entry" : "entries"}<span className="lb-chev"><Icon name="down" size={16} /></span></span>
-                  </button>
-                  {lookbackOpen && lookBack.map(group => (
-                    <div key={group.monthsAgo} className="lookback-group">
-                      <div className="lookback-label">{group.label}</div>
-                      {group.entries.map(entry => (
-                        <div key={entry.id} className="lookback-entry">
-                          <span className="lookback-date">{formatShortDate(new Date(entry.timestamp))}</span>
-                          <span className="lookback-text">{entry.text}</span>
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {loading ? (
-                <div className="empty-state">Loading entries...</div>
-              ) : filteredEntries.length === 0 ? (
-                <div className="empty-state">
-                  {hasActiveFilters
-                    ? <>No entries match your filters.<br /><span style={{ fontSize: 13 }}>Adjust or clear to see more.</span></>
-                    : <>Nothing logged yet.<br />Tap <em>+</em> to record your first entry.</>
-                  }
-                </div>
-              ) : (
-                sortedDates.map(dateKey => (
-                  <div key={dateKey} className="day-group">
-                    <div className="day-header">
-                      <span className="day-num">{new Date(dateKey).getDate()}</span>
-                      <span className="day-words">
-                        <span className="day-title">{dayName(new Date(dateKey), now)}</span>
-                        <span className="day-sub">{new Date(dateKey).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</span>
-                      </span>
-                      <span className="day-count">{grouped[dateKey].length} {grouped[dateKey].length === 1 ? "entry" : "entries"}</span>
-                    </div>
-                    <div className="day-posts">
-                    {grouped[dateKey].map(entry => {
-                      const colour = postColours.get(entry.id) || { bg: "var(--quiet)", ink: "var(--ink)" };
-                      return (
-                      <div
-                        key={entry.id}
-                        className={`post ${justAdded === entry.id ? "new" : ""}`}
-                        style={{ "--band": colour.bg, "--band-ink": colour.ink }}
-                        title={colour.name}
-                      >
-                        <div className="post-time">{formatTime(new Date(entry.timestamp))}</div>
-                        <div className="post-body">
-                        <div className="post-text">{renderText(entry.text)}</div>
-                        <div className="post-meta">
-                          <div className="post-info">
-                          {entry.location && (
-                            <span className="post-loc">
-                              <Icon name="pin" size={13} stroke={1.8} />
-                              {entry.lat != null && entry.lng != null ? (
-                                <a href={`https://www.openstreetmap.org/?mlat=${entry.lat}&mlon=${entry.lng}#map=17/${entry.lat}/${entry.lng}`}
-                                  target="_blank" rel="noopener noreferrer">{entry.location}</a>
-                              ) : entry.location}
-                            </span>
-                          )}
-                          {(entry.tags || []).map(tag => (
-                            <button key={tag} className="post-tag" onClick={() => filterByTag(tag)}>#{tag}</button>
-                          ))}
-                          </div>
-                          <div className="post-actions">
-                            <button className="icon-btn edit-btn" onClick={() => startEdit(entry)} title="Edit" aria-label="Edit"><Icon name="pencil" size={17} /></button>
-                            <button
-                              className={`icon-btn delete-btn ${confirmDelete === entry.id ? "confirming" : ""}`}
-                              onClick={() => requestDelete(entry.id)}
-                              title={confirmDelete === entry.id ? "Tap again to delete" : "Delete"}
-                            >
-                              {confirmDelete === entry.id ? "Delete?" : <Icon name="trash" size={17} />}
-                            </button>
-                          </div>
-                        </div>
-                        </div>
-                      </div>
-                      );
-                    })}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-
-          <nav className="dock" aria-label="Views">
-            <button className={`dock-item ${view === "log" ? "active" : ""}`} onClick={() => setView("log")}>
-              <Icon name="list" size={20} />
-              <span>Entries{entries.length > 0 && <span className="dock-count"> {hasActiveFilters ? `${filteredEntries.length}/${entries.length}` : entries.length}</span>}</span>
-            </button>
-            <button className={`dock-plus ${view === "write" ? "active" : ""}`} onClick={startCompose}
-              title={editingEntry ? "Editing an entry" : "New entry"} aria-label="New entry">
-              <Icon name={editingEntry && view === "write" ? "pencil" : "plus"} size={24} stroke={2} />
-            </button>
-            <button className={`dock-item ${view === "calendar" ? "active" : ""}`} onClick={() => setView("calendar")}>
-              <Icon name="calendar" size={20} />
-              <span>Calendar</span>
-            </button>
-          </nav>
-        </div>
-      );
+    /* ───────────────────────────  Loading  ─────────────────────────── */
+    let colourFreezeRan = false;
+    async function freezeColours(list) {
+      if (!list.length || !("colour" in list[0])) { if (list.length) caps.extra = false; return; }
+      if (colourFreezeRan) return; colourFreezeRan = true;
+      const missing = list.filter(r => !r.colour); if (!missing.length) return;
+      const assigned = assignPostColours(list);
+      const res = await Promise.all(missing.map(r => db.from("entries").update({ colour: assigned.get(r.id).name }).eq("id", r.id)));
+      const ok = new Set(missing.filter((r, i) => !res[i].error).map(r => r.id));
+      rows = rows.map(e => ok.has(e.id) && !e.colour ? { ...e, colour: assigned.get(e.id).name } : e);
+    }
+    async function load() {
+      loaded = false; renderFeed();
+      const [ent, sealProbe, ph] = await Promise.all([
+        db.from("entries").select("*").order("timestamp", { ascending: false }),
+        db.from("entries").select("seal_until,weather").limit(1),
+        db.from("entry_photos").select("id,entry_id,position,path_full,path_thumb,width,height").order("position"),
+      ]);
+      if (ent.error) { $("feed").innerHTML = `<div class="empty">Couldn't load your entries.<br><small>${esc(ent.error.message)}</small><br><button class="chip" id="retry">Try again</button></div>`; $("retry").onclick = load; return; }
+      rows = ent.data || [];
+      caps.seal = !sealProbe.error; caps.photos = !ph.error;
+      photos = new Map(); (ph.data || []).forEach(p => { if (!photos.has(p.entry_id)) photos.set(p.entry_id, []); photos.get(p.entry_id).push(p); });
+      recolour(); loaded = true; renderFeed();
+      await freezeColours(rows); recolour();
     }
 
-    const root = ReactDOM.createRoot(document.getElementById("root"));
-    root.render(<App />);
+    /* ───────────────────────────  Sign in  ─────────────────────────── */
+    $("lEmail").value = OWNER_EMAIL;
+    $("loginDate").innerHTML = `${esc(new Date().toLocaleDateString("en-GB", { weekday: "long" }))},<br>${esc(new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" }))}`;
+    $("lPass").oninput = () => { $("lGo").disabled = !$("lPass").value; $("lErr").textContent = ""; };
+    $("loginForm").onsubmit = async ev => {
+      ev.preventDefault(); if (!$("lPass").value) return;
+      $("lGo").disabled = true; $("lGo").textContent = "Signing in…";
+      const { error } = await db.auth.signInWithPassword({ email: OWNER_EMAIL, password: $("lPass").value });
+      if (error) { $("lErr").textContent = "Incorrect password. Use Forgot password below to set one."; $("lGo").disabled = false; $("lGo").textContent = "Sign in"; }
+    };
+    $("lReset").onclick = async () => {
+      $("lReset").disabled = true; $("lReset").textContent = "Sending…";
+      await db.auth.resetPasswordForEmail(OWNER_EMAIL, { redirectTo: location.origin + "?reset=true" });
+      $("lReset").textContent = "Password reset email sent. Check your inbox.";
+    };
+    let session = null;
+    function setSession(s) {
+      if (s && s.user && s.user.email !== OWNER_EMAIL) { db.auth.signOut(); s = null; }
+      const was = !!session; session = s;
+      $("boot").hidden = true;
+      $("login").hidden = !!s; $("app").hidden = !s;
+      if (s && !was) { applyTheme(); load(); }
+      if (!s) { rows = []; photos = new Map(); $("lPass").value = ""; $("lGo").textContent = "Sign in"; $("lGo").disabled = true; }
+    }
+    db.auth.getSession().then(({ data }) => setSession(data.session));
+    db.auth.onAuthStateChange((_e, s) => setSession(s));
+
+    /* ───────────────────────────  Clock  ─────────────────────────── */
+    const tick = () => {
+      const was = NOW; NOW = new Date(); $("clock").textContent = fT(NOW);
+      if (dayKey(was) !== dayKey(NOW) && loaded) renderFeed();   // midnight: Today becomes Yesterday, letters open
+    };
+    tick(); setInterval(tick, 15000);
+    applyTheme();
+
+    /* ───────────────────────────  Self-check  ───────────────────────────
+       ?selftest=1 runs the original checks plus the redesign's. */
+    function runSelfTest2() {
+      const fails = runSelfTest(), ok = (n, c) => { if (!c) fails.push(n); };
+      ok("linksOf finds links", linksOf("a [[Raybow]] b [[beach road]]").join("|") === "Raybow|beach road");
+      ok("plain strips brackets", plain("at [[Sefa]].") === "at Sefa.");
+      ok("rich escapes text but keeps links", rich("<b> [[X]]") === '&lt;b&gt; <i class="lk" data-l="X">X</i>');
+      ok("rich does not link across lines", !rich("[[a\nb]]").includes("lk"));
+      const j = journeysOf([
+        { id: 1, timestamp: "2026-12-02T06:40:00Z", location: "Osu, Accra", lat: 5.5571, lng: -0.1818 },
+        { id: 2, timestamp: "2026-12-02T09:25:00Z", location: "Mankessim", lat: 5.2731, lng: -1.0156 },
+        { id: 3, timestamp: "2026-12-02T12:10:00Z", location: "Raybow, Takoradi", lat: 4.8843, lng: -1.7637 },
+        { id: 4, timestamp: "2026-12-03T08:00:00Z", location: "Raybow, Takoradi", lat: 4.8843, lng: -1.7637 },
+        { id: 5, timestamp: "2026-12-03T09:00:00Z", location: "Raybow, Takoradi", lat: 4.8843, lng: -1.7637 },
+      ]);
+      ok("one journey found", j.length === 1 && j[0].stops.length === 3);
+      ok("journey distance about 230 km by road", j[0].km > 200 && j[0].km < 260);
+      const at = new Date(2026, 11, 11, 17, 40), rise = new Date(2026, 11, 11, 6, 5), set = new Date(2026, 11, 11, 17, 52);
+      ok("golden hour note", lightNote(at, rise, set) === "12 min before sunset, golden hour");
+      ok("after dark note", lightNote(new Date(2026, 11, 11, 20, 0), rise, set) === "After dark");
+      ok("weather words", weatherWords(0) === "Clear" && weatherWords(63) === "Rain" && weatherWords(95) === "Thunderstorm");
+      ok("townOf and spotOf", townOf("Raybow Hotel, Dixcove Hill") === "Dixcove Hill" && spotOf("Raybow Hotel, Dixcove Hill") === "Raybow Hotel");
+      if (fails.length) console.error("SELFTEST FAILED (" + fails.length + "):", fails); else console.log("SELFTEST PASSED");
+      window.__selftest = fails;
+      return fails;
+    }
+    if (new URLSearchParams(location.search).has("selftest")) runSelfTest2();
   </script>
 </body>
 </html>
