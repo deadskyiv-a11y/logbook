@@ -324,6 +324,27 @@ html.v2 .jl{padding-left:var(--card);padding-right:var(--card)}
 .ss .sx{display:flex;gap:14px}
 .ss .sx button{border:0;background:none;font-size:12px;font-weight:600;color:var(--faint);text-decoration:underline;text-underline-offset:3px}
 .ss .sx button.danger{color:var(--danger)}
+.hw{font-style:italic;opacity:.8}
+.inkprev{display:block;width:100%;margin-top:12px;padding:0;border:1px dashed color-mix(in srgb,currentColor 40%,transparent);border-radius:12px;overflow:hidden;cursor:pointer;position:relative;background:none;color:inherit;text-align:left}
+.inkprev canvas{display:block;width:100%}
+.inkprev span{position:absolute;right:10px;bottom:8px;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;background:var(--pb);padding:3px 8px;border-radius:999px}
+div.inkprev{padding:24px;font-size:13px;cursor:default}
+div.inkprev span{position:static;background:none}
+#inkpad{position:fixed;inset:0;z-index:36;display:none;flex-direction:column;background:var(--pb);color:var(--pi)}
+#inkpad.on{display:flex}
+.ink-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) var(--pad) 10px;border-bottom:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+.ink-tools{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.ink-tools .tool{width:42px;height:42px;border-radius:50%;border:0;background:none;color:inherit;display:flex;align-items:center;justify-content:center;opacity:.75}
+.ink-tools .tool.on{background:var(--pi);color:var(--pb);opacity:1}
+.nib{display:block;border-radius:50%;background:currentColor}.nib.s1{width:6px;height:6px}.nib.s2{width:12px;height:12px}
+.ink-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.ink-page{position:relative;margin:0 auto;max-width:1000px;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--rule,40px) - 1px),color-mix(in srgb,currentColor 13%,transparent) calc(var(--rule,40px) - 1px),color-mix(in srgb,currentColor 13%,transparent) var(--rule,40px))}
+.ink-page canvas{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+.ink-page.finger canvas{touch-action:none}
+.ink-more{display:flex;margin:20px auto 8px}
+.ink-note{text-align:center;font-size:12px;opacity:.7;padding:0 var(--pad) calc(40px + env(safe-area-inset-bottom))}
+.einks{margin-top:20px;padding-top:12px;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+.einks canvas{display:block;width:100%}
 .yr-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .yr-h div{display:flex;gap:8px}
 .rb:disabled{opacity:.35;cursor:default}
@@ -388,6 +409,7 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
 
 <div class="ov" id="entry"></div>
 <div class="ov" id="compose"></div>
+<div id="inkpad"></div>
 <div class="lb" id="lb"><img alt=""></div>
 
 <div class="ss" id="search">
@@ -1018,6 +1040,10 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
       star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9 6.75 19.6l1-5.8L3.5 9.7l5.9-.9z" fill="currentColor" stroke="none"/>',
       lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
       mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+      ink: '<path d="M3 17c2.5-5 4.5-5 5.5-1s3 4 5-1 3.5-5 5.5-.5"/><path d="M15 20h6"/>',
+      eraser: '<path d="M8 20h12M5.5 14.5l7-7a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H8z"/>',
+      undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+      hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6.5 7S5 18.5 4 15l-1.2-3.6a1.4 1.4 0 0 1 2.5-1.2L8 13"/>',
       route: '<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>',
       gps: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>',
       tag: '<path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
@@ -1103,7 +1129,8 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
     let photos = new Map();        // entry id -> photo rows in order
     let colours = new Map();
     let pendingDelete = new Set();
-    const caps = { extra: true, seal: true, photos: true };
+    const caps = { extra: true, seal: true, photos: true, ink: true };
+    const inkIds = new Set(), inkCache = new Map();
     let NOW = new Date();
     let view = "log";
     const visible = () => rows.filter(e => !pendingDelete.has(e.id));
@@ -1173,6 +1200,7 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
       const s = big ? 15 : 13, w = e.weather;
       return `${e.location ? `<span>${I("pin", s, 1.8)}${esc(e.location)}</span>` : ""}` +
         (e.tags || []).map(t => `<button class="tagb" data-t="${esc(t)}">#${esc(t)}</button>`).join("") +
+        (inkIds.has(e.id) ? `<span title="Handwritten page">${I("ink", s + 2, 1.8)}${big ? "Handwritten page" : ""}</span>` : "") +
         (picsOf(e).length ? `<span title="${picsOf(e).length} photo${picsOf(e).length > 1 ? "s" : ""}">${I("cam", s + 1, 1.8)}${picsOf(e).length}${big ? " photo" + (picsOf(e).length > 1 ? "s" : "") : ""}</span>` : "") +
         (!big && w && w.t != null ? `<span class="wxs" title="${esc(weatherWords(w.code))}">${I(weatherIcon(w.code), 14, 1.8)}${Math.round(w.t)}°</span>` : "");
     }
@@ -1183,7 +1211,8 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
     }
     function band(e, q, withDate) {
       if (isSealed(e)) return sealedBand(e);
-      const tx = q ? esc(plain(e.text)).replace(new RegExp(reEsc(esc(q)), "ig"), m => `<mark>${m}</mark>`) : rich(e.text);
+      const tx0 = q ? esc(plain(e.text)).replace(new RegExp(reEsc(esc(q)), "ig"), m => `<mark>${m}</mark>`) : rich(e.text);
+      const tx = !String(e.text || "").trim() && inkIds.has(e.id) ? '<span class="hw">Handwritten page</span>' : tx0;
       return `<div class="in"><div class="t">${fT(T(e))}</div><div>${withDate ? `<div class="dl">${T(e).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</div>` : ""}<div class="x">${tx}</div>
         ${wasSealed(e) ? `<div class="opened">${I("star", 12)}Sealed ${T(e).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, opened ${dayKey(sealOf(e)) === dayKey(NOW) ? "today" : fShort(sealOf(e))}</div>` : ""}
         <div class="m">${metaHTML(e)}</div></div></div>`;
@@ -1369,9 +1398,11 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
         ov.innerHTML = top + `<div class="body">${wasSealed(e) ? `<div class="opened big">${I("star", 14)}Letter written ${fShort(T(e))}, opened ${dayKey(sealOf(e)) === dayKey(NOW) ? "today" : fShort(sealOf(e))}</div>` : ""}
           <div class="dd">${fD(T(e))} · ${fT(T(e))}</div><div class="dx">${rich(e.text)}</div>
           <div class="dm">${metaHTML(e, true)}</div>${weatherLine(e)}
+          ${inkIds.has(e.id) ? `<div class="einks"><canvas id="einkcv"></canvas></div>` : ""}
           ${ps.length ? `<div class="gal ${ps.length === 1 ? "one" : ps.length % 2 ? "odd" : ""}">${ps.map(() => `<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`).join("")}</div>` : ""}
           ${e.lat != null && e.lng != null ? `<figure class="map"><div class="emap" id="emap"></div><figcaption><span>${e.lat.toFixed(4)}, ${e.lng.toFixed(4)}</span><a href="https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lng}#map=17/${e.lat}/${e.lng}" target="_blank" rel="noopener">Open map</a></figcaption></figure>` : ""}
           <div class="dact"><button class="solid" id="eedit">Edit entry</button></div></div>`;
+        if (inkIds.has(e.id)) ov.addEventListener("grown", () => loadInk(e.id).then(s => { const cv = $("einkcv"); if (cv) showInk(cv, s, col(e).ink); }), { once: true });
         if (ps.length) signed(ps.map(p => p.path_full)).then(urls => {
           const imgs = ov.querySelectorAll(".gal img");
           imgs.forEach((im, i) => { if (urls[i]) im.src = urls[i]; im.onclick = () => openLb(urls.filter(Boolean), i); });
@@ -1396,6 +1427,137 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
       lockScroll(false); shrink($("entry"), s && s.getBoundingClientRect().height ? rectClip(s.getBoundingClientRect()) : entryFrom);
     }
 
+    /* ─────────────────────────  Pencil pages  ─────────────────────────
+       Handwriting is stored as strokes on a page 1000 units wide, so it
+       redraws sharp at any size. Each point is [x, y, pressure]. Strokes
+       carry no colour: they draw in the entry's own ink colour. On an iPad
+       the Pencil writes and fingers scroll; a palm resting on the glass is
+       a finger, so it is ignored. */
+    const INK_W = 1000, PAGE_H = 1414, PEN = { fine: 2.4, bold: 5.5 }, ERASE_R = 16;
+    const inkBottom = s => s.reduce((m, st) => st.p.reduce((mm, q) => Math.max(mm, q[1]), m), 0);
+    function strokeTo(ctx, st, k, from) {
+      const p = st.p; if (!p.length) return;
+      if (p.length === 1 || from === 0) {
+        const q = p[0], r = Math.max(.6, st.w * (.35 + q[2])) * k / 2;
+        ctx.beginPath(); ctx.arc(q[0] * k, q[1] * k, r, 0, Math.PI * 2); ctx.fill();
+        if (p.length === 1) return;
+      }
+      for (let i = Math.max(1, from); i < p.length; i++) {
+        const a = p[i - 1], b = p[i];
+        ctx.lineWidth = Math.max(.6, st.w * (.35 + (a[2] + b[2]) / 2)) * k;
+        ctx.beginPath(); ctx.moveTo(a[0] * k, a[1] * k); ctx.lineTo(b[0] * k, b[1] * k); ctx.stroke();
+      }
+    }
+    function paintInk(canvas, strokes, colour, cssW, cssH) {
+      const dpr = Math.min(3, window.devicePixelRatio || 1), k = cssW / INK_W;
+      canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+      canvas.style.height = cssH + "px";
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cssW, cssH);
+      ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = colour; ctx.fillStyle = colour;
+      strokes.forEach(st => strokeTo(ctx, st, k, 0));
+      return ctx;
+    }
+    // A finished page shown at the width of its box, cropped to the ink.
+    function showInk(canvas, strokes, colour) {
+      const w = canvas.parentElement.clientWidth || 300, k = w / INK_W;
+      paintInk(canvas, strokes, colour, w, Math.max(80, (inkBottom(strokes) + 40) * k));
+    }
+    async function loadInk(id) {
+      if (inkCache.has(id)) return inkCache.get(id);
+      const { data, error } = await db.from("entry_ink").select("strokes").eq("entry_id", id).single();
+      const s = !error && data && Array.isArray(data.strokes) ? data.strokes : [];
+      inkCache.set(id, s); return s;
+    }
+
+    let PAD = null;
+    function openInkPad() {
+      const pad = $("inkpad");
+      PAD = { strokes: (C.ink || []).map(s => ({ w: s.w, p: s.p.slice() })), hist: [], tool: "pen", size: "fine", finger: store.get("ink-finger") === "1" };
+      PAD.pages = Math.max(1, Math.ceil((inkBottom(PAD.strokes) + 300) / PAGE_H));
+      pad.style.setProperty("--pb", C.colour.bg); pad.style.setProperty("--pi", C.colour.ink);
+      pad.innerHTML = `<div class="ink-top">
+          <button class="pill" id="inkdone">${I("left", 16, 2)}Done</button>
+          <span class="ink-tools">
+            <button class="tool on" data-t="fine" title="Fine pen" aria-label="Fine pen"><i class="nib s1"></i></button>
+            <button class="tool" data-t="bold" title="Bold pen" aria-label="Bold pen"><i class="nib s2"></i></button>
+            <button class="tool" data-t="erase" title="Eraser" aria-label="Eraser">${I("eraser", 19, 1.8)}</button>
+            <button class="tool" id="inkundo" title="Undo" aria-label="Undo">${I("undo", 19, 1.8)}</button>
+            <button class="tool ${PAD.finger ? "on" : ""}" id="inkfinger" title="Write with a finger too" aria-label="Write with a finger">${I("hand", 19, 1.6)}</button>
+          </span>
+          <button class="tbtn" id="inkclear">Clear</button>
+        </div>
+        <div class="ink-scroll" id="inkscroll"><div class="ink-page ${PAD.finger ? "finger" : ""}" id="inkpage"><canvas id="inkcv"></canvas></div>
+        <button class="pill ink-more" id="inkmore">${I("plus", 15, 2)}More paper</button>
+        <p class="ink-note">Write with Apple Pencil. Fingers scroll${PAD.finger ? " and write" : ""}.</p></div>`;
+      pad.classList.add("on");
+      const cv = $("inkcv"), page = $("inkpage");
+      let k = 1, ctx = null, drawing = false, cur = null, pid = null;
+      const size = () => {
+        const w = page.clientWidth; k = w / INK_W;
+        ctx = paintInk(cv, PAD.strokes, C.colour.ink, w, PAD.pages * PAGE_H * k);
+        page.style.setProperty("--rule", (40 * k) + "px");
+      };
+      const redraw = () => { ctx = paintInk(cv, PAD.strokes, C.colour.ink, page.clientWidth, PAD.pages * PAGE_H * k); };
+      size();
+      const ro = new ResizeObserver(size); ro.observe(page); PAD.ro = ro;
+      const pt = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / k * 10) / 10, Math.round((e.clientY - r.top) / k * 10) / 10, e.pointerType === "pen" ? Math.round((e.pressure || .5) * 100) / 100 : .5]; };
+      const pushHist = () => { PAD.hist.push(PAD.strokes.slice()); if (PAD.hist.length > 80) PAD.hist.shift(); };
+      const eraseAt = q => {
+        const before = PAD.strokes.length;
+        PAD.strokes = PAD.strokes.filter(st => !st.p.some(r => Math.hypot(r[0] - q[0], r[1] - q[1]) < ERASE_R + st.w));
+        if (PAD.strokes.length !== before) redraw();
+      };
+      const canWrite = e => e.pointerType === "pen" || e.pointerType === "mouse" || (e.pointerType === "touch" && PAD.finger);
+      // Safari: stop the Pencil (touchType "stylus") from scrolling, leave fingers alone.
+      const guard = e => { const t = e.touches && e.touches[0]; if (t && (t.touchType === "stylus" || PAD.finger)) e.preventDefault(); };
+      cv.addEventListener("touchstart", guard, { passive: false });
+      cv.addEventListener("touchmove", guard, { passive: false });
+      cv.onpointerdown = e => {
+        if (!canWrite(e) || drawing) return;
+        e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+        drawing = true; pid = e.pointerId; pushHist();
+        const q = pt(e);
+        if (PAD.tool === "erase") { eraseAt(q); return; }
+        cur = { w: PEN[PAD.size], p: [q] }; PAD.strokes.push(cur); strokeTo(ctx, cur, k, 0);
+      };
+      cv.onpointermove = e => {
+        if (!drawing || e.pointerId !== pid) return;
+        const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+        for (const ev of (evs.length ? evs : [e])) {
+          const q = pt(ev);
+          if (PAD.tool === "erase") { eraseAt(q); continue; }
+          const last = cur.p[cur.p.length - 1];
+          if (Math.hypot(q[0] - last[0], q[1] - last[1]) < .8) continue;
+          cur.p.push(q); strokeTo(ctx, cur, k, cur.p.length - 1);
+        }
+        if (cur && cur.p[cur.p.length - 1][1] > PAD.pages * PAGE_H - 160) { PAD.pages++; size(); }
+      };
+      const end = e => { if (e.pointerId !== pid) return; drawing = false; cur = null; pid = null; };
+      cv.onpointerup = end; cv.onpointercancel = end;
+      pad.querySelectorAll(".tool[data-t]").forEach(b => b.onclick = () => {
+        const t = b.dataset.t; if (t === "erase") PAD.tool = "erase"; else { PAD.tool = "pen"; PAD.size = t; }
+        pad.querySelectorAll(".tool[data-t]").forEach(x => x.classList.toggle("on", x === b));
+      });
+      $("inkundo").onclick = () => { if (PAD.hist.length) { PAD.strokes = PAD.hist.pop(); redraw(); } };
+      $("inkfinger").onclick = () => {
+        PAD.finger = !PAD.finger; store.set("ink-finger", PAD.finger ? "1" : "0");
+        $("inkfinger").classList.toggle("on", PAD.finger); page.classList.toggle("finger", PAD.finger);
+        pad.querySelector(".ink-note").textContent = "Write with Apple Pencil. Fingers scroll" + (PAD.finger ? " and write." : ".");
+        toast(PAD.finger ? "Fingers write too" : "Only the Pencil writes; fingers scroll");
+      };
+      $("inkclear").onclick = () => { if (!PAD.strokes.length) return; pushHist(); PAD.strokes = []; redraw(); toast("Page cleared", () => { PAD.strokes = PAD.hist.pop() || []; redraw(); }); };
+      $("inkmore").onclick = () => { PAD.pages++; size(); $("inkscroll").scrollBy({ top: 600, behavior: "smooth" }); };
+      $("inkdone").onclick = closeInkPad;
+    }
+    function closeInkPad() {
+      if (!PAD) return;
+      if (PAD.ro) PAD.ro.disconnect();
+      C.ink = PAD.strokes; C.inkChanged = true; PAD = null;
+      $("inkpad").classList.remove("on"); $("inkpad").innerHTML = "";
+      if (C.afterInk) C.afterInk();
+    }
+
     /* ───────────────────────────  Compose  ─────────────────────────── */
     const DRAFT_KEY = "log-draft";
     let C = null;   // the entry being written
@@ -1411,6 +1573,7 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
         coords: e && e.lat != null ? { lat: e.lat, lng: e.lng, acc: e.accuracy ?? null } : null,
         tags: e ? (e.tags || []).slice() : d ? (d.tags || []) : [],
         kept: e ? picsOf(e).slice() : [], removed: [], fresh: [], userPicked: !!e,
+        ink: e ? (inkIds.has(e.id) ? null : []) : d && Array.isArray(d.ink) ? d.ink : [], inkChanged: !e && !!(d && d.ink && d.ink.length),
         nearby: { status: "idle", venues: [], areas: [], remembered: [], myArea: "", spot: "", area: "" },
       };
       const ov = $("compose");
@@ -1419,7 +1582,8 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
       ov.innerHTML = `<div class="top"><button class="pill" id="ccancel">${I("x", 16, 2)}${e ? "Cancel" : "Close"}</button><span class="cname"><i></i>${esc(C.colour.name)}</span></div>
         <div class="body"><div class="dd">${e ? "Editing · " + fD(T(e)) : fD(NOW)}</div>
         <textarea class="ta" id="ctx" placeholder="What's happening right now?" rows="4"></textarea>
-        <div class="lrow wrapr">${SR ? `<button class="pill mic" id="cmic" type="button">${I("mic", 16, 1.8)}<span>Hold to speak</span></button>` : ""}<button class="pill" id="clink" type="button"><i class="ital">I</i>Link selected words</button></div>
+        <div class="lrow wrapr">${SR ? `<button class="pill mic" id="cmic" type="button">${I("mic", 16, 1.8)}<span>Hold to speak</span></button>` : ""}${caps.ink ? `<button class="pill" id="cink" type="button">${I("ink", 17, 1.8)}Handwrite</button>` : ""}<button class="pill" id="clink" type="button"><i class="ital">I</i>Link selected words</button></div>
+        <div id="cinkprev"></div>
         <div class="draft" id="clinks"></div>
         <div class="draft" id="cdraft">${d && (d.text || d.location) ? "Draft restored from last time" : ""}</div>
         <div class="lrow"><input class="fld" id="cloc" placeholder="Location" autocomplete="off"><button class="pill" id="cgps" type="button">${I("gps", 15, 1.8)}<span>${C.coords ? "Refresh" : "Use GPS"}</span></button></div>
@@ -1437,7 +1601,17 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
       ta.value = e ? e.text : d ? d.text || "" : "";
       loc.value = e ? e.location || "" : d ? d.location || "" : "";
       const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
-      const saveDraft = () => { if (!C.editing) store.set(DRAFT_KEY, JSON.stringify({ text: ta.value, location: loc.value, tags: C.tags })); };
+      const saveDraft = () => { if (!C.editing) store.set(DRAFT_KEY, JSON.stringify({ text: ta.value, location: loc.value, tags: C.tags, ink: C.ink && C.ink.length ? C.ink : undefined })); };
+      const canSave = () => !!(ta.value.trim() || (C.ink && C.ink.length));
+      const drawInkPrev = () => {
+        const box = $("cinkprev"); if (!box) return;
+        if (C.ink === null) { box.innerHTML = `<div class="inkprev"><span>Loading handwriting…</span></div>`; return; }
+        if (!C.ink.length) { box.innerHTML = ""; return; }
+        box.innerHTML = `<button class="inkprev" type="button" aria-label="Edit handwriting"><canvas></canvas><span>${I("ink", 15, 1.8)}Edit handwriting</span></button>`;
+        showInk(box.querySelector("canvas"), C.ink, C.colour.ink);
+        box.querySelector("button").onclick = openInkPad;
+      };
+      C.afterInk = () => { drawInkPrev(); $("cgo").disabled = !canSave(); saveDraft(); };
       const known = () => [...new Set(rows.filter(x => !isSealed(x)).flatMap(x => linksOf(x.text)))];
       const showLinks = () => {
         const v = ta.value, have = linksOf(v);
@@ -1449,7 +1623,7 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
           ta.value = ta.value.replace(re, "$1[[$2]]"); ta.dispatchEvent(new Event("input"));
         });
       };
-      ta.oninput = () => { fit(); showLinks(); $("cgo").disabled = !ta.value.trim(); saveDraft(); if (!C.editing) $("cdraft").textContent = ta.value ? "Draft saved on this phone" : ""; };
+      ta.oninput = () => { fit(); showLinks(); $("cgo").disabled = !canSave(); saveDraft(); if (!C.editing) $("cdraft").textContent = ta.value ? "Draft saved on this phone" : ""; };
       loc.oninput = () => { C.userPicked = true; saveDraft(); };
       $("clink").onclick = () => {
         const a = ta.selectionStart, b = ta.selectionEnd; if (a === b) { ta.focus(); return toast("Select the words to link first"); }
@@ -1522,6 +1696,9 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
         };
         $("csealx").onclick = () => { sl.value = ""; sl.onchange(); };
       }
+      if ($("cink")) $("cink").onclick = () => { if (C.ink === null) return toast("Handwriting is still loading"); openInkPad(); };
+      drawInkPrev();
+      if (C.ink === null) loadInk(id).then(s => { if (C && C.id === id) { C.ink = s.map(x => ({ w: x.w, p: x.p.slice() })); drawInkPrev(); $("cgo").disabled = !canSave(); } });
       $("cgps").onclick = getLocation;
       $("ccancel").onclick = () => closeCompose(false);
       $("cgo").onclick = () => closeCompose(true);
@@ -1540,7 +1717,7 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
         $("plus").animate([{ transform: "rotate(0)" }, { transform: "rotate(45deg)" }], { duration: 300, easing: EASE });
         an.onfinish = () => { b.style.opacity = ""; b.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: reduce() ? 1 : 260, easing: "ease-out" }); };
       }
-      setTimeout(() => { fit(); if (!e) ta.focus(); }, fromEl || instant ? 100 : 600);
+      setTimeout(() => { fit(); C && C.afterInk && drawInkPrev(); if (!e) ta.focus(); }, fromEl || instant ? 120 : 620);
     }
     function drawThumbs() {
       const box = $("cthumbs"); if (!box) return;
@@ -1643,6 +1820,7 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
       stopWatching();
       const finishUI = to => { if (pinMap) { pinMap.remove(); pinMap = null; } lockScroll(false); shrink(ov, to, 480); C = null; };
       const plusRect = () => { const p = $("plus").getBoundingClientRect(); return `circle(0px at ${p.left + p.width / 2}px ${p.top + p.height / 2}px)`; };
+      if (PAD) closeInkPad();
       if (!save) {
         C.fresh.forEach(p => URL.revokeObjectURL(p.url));
         if (C.editing) { const s = document.querySelector(`#feed .slide[data-id="${C.editing.id}"]`); finishUI(s ? rectClip(s.getBoundingClientRect()) : plusRect()); }
@@ -1703,6 +1881,15 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
         URL.revokeObjectURL(p.url);
       }
       photos.set(id, list.map((p, i) => ({ ...p, position: i })));
+      if (caps.ink && C.inkChanged && C.ink) {
+        status.textContent = "Saving handwriting…";
+        const res = C.ink.length
+          ? await db.from("entry_ink").upsert({ entry_id: id, strokes: C.ink, updated_at: new Date().toISOString() })
+          : await db.from("entry_ink").delete().eq("entry_id", id);
+        if (res.error) toast("Handwriting didn't save: " + res.error.message);
+        else if (C.ink.length) { inkIds.add(id); inkCache.set(id, C.ink); }
+        else { inkIds.delete(id); inkCache.delete(id); }
+      }
       if (C.editing) rows = rows.map(x => x.id === id ? saved : x);
       else { rows = [saved, ...rows]; store.set(DRAFT_KEY, ""); }
       saving = false; recolour();
@@ -1977,13 +2164,15 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
     $("sclear").onclick = () => { $("q").value = ""; $("sFrom").value = ""; $("sTo").value = ""; sTag = ""; runSearch(); };
     const exportable = () => {
       const any = $("q").value.trim() || sTag || $("sFrom").value || $("sTo").value;
-      return (any ? searchResults() : visible()).map(e => isSealed(e) ? { ...e, text: "(Sealed until " + fShort(sealOf(e)) + ")" } : e);
+      return (any ? searchResults() : visible()).map(e => isSealed(e) ? { ...e, text: "(Sealed until " + fShort(sealOf(e)) + ")" }
+        : inkIds.has(e.id) ? { ...e, text: (e.text ? e.text + "\n\n" : "") + "(Handwritten page, kept in Logbook)" } : e);
     };
     $("xmd").onclick = () => download("log-" + isoDay(new Date()) + ".md", "text/markdown", toMarkdown(exportable()));
     $("xjson").onclick = () => download("log-" + isoDay(new Date()) + ".json", "application/json", JSON.stringify(exportable(), null, 2));
 
     addEventListener("keydown", e => {
       if (e.key !== "Escape") return;
+      if (PAD) return closeInkPad();
       if ($("lb").style.display === "flex") return $("lb").style.display = "none";
       if ($("thread").classList.contains("on")) return closeSheet();
       if ($("search").classList.contains("on")) return closeSearch();
@@ -2004,14 +2193,16 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
     }
     async function load() {
       loaded = false; renderFeed();
-      const [ent, sealProbe, ph] = await Promise.all([
+      const [ent, sealProbe, ph, ink] = await Promise.all([
         db.from("entries").select("*").order("timestamp", { ascending: false }),
         db.from("entries").select("seal_until,weather").limit(1),
         db.from("entry_photos").select("id,entry_id,position,path_full,path_thumb,width,height").order("position"),
+        db.from("entry_ink").select("entry_id"),
       ]);
       if (ent.error) { $("feed").innerHTML = `<div class="empty">Couldn't load your entries.<br><small>${esc(ent.error.message)}</small><br><button class="chip" id="retry">Try again</button></div>`; $("retry").onclick = load; return; }
       rows = ent.data || [];
-      caps.seal = !sealProbe.error; caps.photos = !ph.error;
+      caps.seal = !sealProbe.error; caps.photos = !ph.error; caps.ink = !ink.error;
+      inkIds.clear(); inkCache.clear(); (ink.data || []).forEach(r => inkIds.add(r.entry_id));
       photos = new Map(); (ph.data || []).forEach(p => { if (!photos.has(p.entry_id)) photos.set(p.entry_id, []); photos.get(p.entry_id).push(p); });
       recolour(); loaded = true; renderFeed();
       await freezeColours(rows); recolour();
