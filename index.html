@@ -340,6 +340,7 @@ div.inkprev span{position:static;background:none}
 .ink-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .ink-page{position:relative;margin:0 auto;max-width:1000px;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--rule,40px) - 1px),color-mix(in srgb,currentColor 13%,transparent) calc(var(--rule,40px) - 1px),color-mix(in srgb,currentColor 13%,transparent) var(--rule,40px))}
 .ink-page canvas{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+#inklive{position:absolute;left:0;top:0;pointer-events:none}
 .ink-page.finger canvas{touch-action:none}
 .ink-more{display:flex;margin:20px auto 8px}
 .ink-note{text-align:center;font-size:12px;opacity:.7;padding:0 var(--pad) calc(40px + env(safe-area-inset-bottom))}
@@ -1435,19 +1436,59 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
        a finger, so it is ignored. */
     const INK_W = 1000, PAGE_H = 1414, PEN = { fine: 2.4, bold: 5.5 }, ERASE_R = 16;
     const inkBottom = s => s.reduce((m, st) => st.p.reduce((mm, q) => Math.max(mm, q[1]), m), 0);
-    function strokeTo(ctx, st, k, from) {
-      const p = st.p; if (!p.length) return;
-      if (p.length === 1 || from === 0) {
-        const q = p[0], r = Math.max(.6, st.w * (.35 + q[2])) * k / 2;
-        ctx.beginPath(); ctx.arc(q[0] * k, q[1] * k, r, 0, Math.PI * 2); ctx.fill();
-        if (p.length === 1) return;
+    /* Ink is drawn the way a pen lays it down: the points are joined by a
+       smooth curve, the width follows pressure, and each stroke is filled
+       as one outline with soft tapers, so curves never look faceted. */
+    function inkPath(ctx, st, k, done) {
+      const W = st.w, raw = st.p; if (!raw.length) return;
+      const rad = pr => Math.max(.35, W * (.45 + .85 * Math.min(1, pr))) * k / 2;
+      const P = raw.map(q => [q[0] * k, q[1] * k, q[2]]);
+      const dot = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+      if (P.length === 1) return dot(P[0][0], P[0][1], rad(P[0][2]));
+      const c = [];
+      const add = q => { const l = c[c.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > .25) c.push(q); };
+      for (let i = 0; i < P.length - 1; i++) {
+        const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
+        const n = Math.min(12, Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 2)));
+        for (let s = 0; s < n; s++) {
+          const t = s / n, t2 = t * t, t3 = t2 * t;
+          const f = (a, b, cc, d) => .5 * (2 * b + (cc - a) * t + (2 * a - 5 * b + 4 * cc - d) * t2 + (3 * b - a - 3 * cc + d) * t3);
+          add([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1]), p1[2] + (p2[2] - p1[2]) * t]);
+        }
       }
-      for (let i = Math.max(1, from); i < p.length; i++) {
-        const a = p[i - 1], b = p[i];
-        ctx.lineWidth = Math.max(.6, st.w * (.35 + (a[2] + b[2]) / 2)) * k;
-        ctx.beginPath(); ctx.moveTo(a[0] * k, a[1] * k); ctx.lineTo(b[0] * k, b[1] * k); ctx.stroke();
+      add(P[P.length - 1]);
+      const n = c.length;
+      if (n < 2) return dot(c[0][0], c[0][1], rad(c[0][2]));
+      const L = [0]; for (let i = 1; i < n; i++) L[i] = L[i - 1] + Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]);
+      const total = L[n - 1], tap = Math.max(4, W * k * 3.5);
+      const r = c.map((q, i) => {
+        let m = .4 + .6 * Math.min(1, L[i] / tap);
+        if (done) m = Math.min(m, .4 + .6 * Math.min(1, (total - L[i]) / tap));
+        return rad(q[2]) * m;
+      });
+      const left = [], right = [];
+      for (let i = 0; i < n; i++) {
+        const a = c[Math.max(0, i - 1)], b = c[Math.min(n - 1, i + 1)];
+        const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d;
+        left.push([c[i][0] + nx * r[i], c[i][1] + ny * r[i]]); right.push([c[i][0] - nx * r[i], c[i][1] - ny * r[i]]);
+      }
+      ctx.beginPath(); ctx.moveTo(left[0][0], left[0][1]);
+      for (let i = 1; i < n; i++) ctx.lineTo(left[i][0], left[i][1]);
+      for (let i = n - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
+      ctx.closePath(); ctx.fill("nonzero");
+      dot(c[0][0], c[0][1], r[0]); dot(c[n - 1][0], c[n - 1][1], r[n - 1]);
+      // Sharp turns (the top of an r, the point of a v) get a round corner.
+      for (let i = 1; i < n - 1; i++) {
+        const ax = c[i][0] - c[i - 1][0], ay = c[i][1] - c[i - 1][1], bx = c[i + 1][0] - c[i][0], by = c[i + 1][1] - c[i][1];
+        if (ax * bx + ay * by < .3 * Math.hypot(ax, ay) * Math.hypot(bx, by)) dot(c[i][0], c[i][1], r[i]);
       }
     }
+    const inkBox = (pts, w, k) => {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      pts.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+      const m = w * 1.5 + 4;
+      return [(x0 - m) * k, (y0 - m) * k, (x1 - x0 + 2 * m) * k, (y1 - y0 + 2 * m) * k];
+    };
     function paintInk(canvas, strokes, colour, cssW, cssH) {
       const dpr = Math.min(3, window.devicePixelRatio || 1), k = cssW / INK_W;
       canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
@@ -1455,7 +1496,7 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
       const ctx = canvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cssW, cssH);
       ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = colour; ctx.fillStyle = colour;
-      strokes.forEach(st => strokeTo(ctx, st, k, 0));
+      strokes.forEach(st => inkPath(ctx, st, k, true));
       return ctx;
     }
     // A finished page shown at the width of its box, cropped to the ink.
@@ -1487,21 +1528,47 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
           </span>
           <button class="tbtn" id="inkclear">Clear</button>
         </div>
-        <div class="ink-scroll" id="inkscroll"><div class="ink-page ${PAD.finger ? "finger" : ""}" id="inkpage"><canvas id="inkcv"></canvas></div>
+        <div class="ink-scroll" id="inkscroll"><div class="ink-page ${PAD.finger ? "finger" : ""}" id="inkpage"><canvas id="inkcv"></canvas><canvas id="inklive"></canvas></div>
         <button class="pill ink-more" id="inkmore">${I("plus", 15, 2)}More paper</button>
         <p class="ink-note">Write with Apple Pencil. Fingers scroll${PAD.finger ? " and write" : ""}.</p></div>`;
       pad.classList.add("on");
-      const cv = $("inkcv"), page = $("inkpage");
-      let k = 1, ctx = null, drawing = false, cur = null, pid = null;
+      const cv = $("inkcv"), live = $("inklive"), page = $("inkpage");
+      let k = 1, ctx = null, lctx = null, drawing = false, cur = null, pid = null, rawLast = null, pred = [], box = null, raf = 0;
       const size = () => {
-        const w = page.clientWidth; k = w / INK_W;
-        ctx = paintInk(cv, PAD.strokes, C.colour.ink, w, PAD.pages * PAGE_H * k);
+        const w = page.clientWidth, hh = PAD.pages * PAGE_H * (w / INK_W); k = w / INK_W;
+        ctx = paintInk(cv, PAD.strokes, C.colour.ink, w, hh);
+        lctx = paintInk(live, [], C.colour.ink, w, hh); box = null;
         page.style.setProperty("--rule", (40 * k) + "px");
+        if (cur) drawLive();
       };
       const redraw = () => { ctx = paintInk(cv, PAD.strokes, C.colour.ink, page.clientWidth, PAD.pages * PAGE_H * k); };
+      // The stroke being written lives on its own layer and is redrawn whole
+      // each frame, then laid onto the page when the Pencil lifts.
+      function drawLive() {
+        raf = 0; if (!lctx) return;
+        if (box) lctx.clearRect(box[0], box[1], box[2], box[3]);
+        if (!cur) { box = null; return; }
+        const st = pred.length ? { w: cur.w, p: cur.p.concat(pred) } : cur;
+        box = inkBox(st.p, st.w, k); inkPath(lctx, st, k, false);
+      }
+      const schedule = () => { if (!raf) raf = requestAnimationFrame(drawLive); };
       size();
       const ro = new ResizeObserver(size); ro.observe(page); PAD.ro = ro;
-      const pt = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / k * 10) / 10, Math.round((e.clientY - r.top) / k * 10) / 10, e.pointerType === "pen" ? Math.round((e.pressure || .5) * 100) / 100 : .5]; };
+      const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
+      const pt = e => {
+        const r = cv.getBoundingClientRect();
+        const pr = e.pointerType === "pen" ? (e.pressure > 0 ? e.pressure : rawLast ? rawLast[2] : .5) : .5;
+        return [(e.clientX - r.left) / k, (e.clientY - r.top) / k, pr];
+      };
+      // Light smoothing takes out hand tremor and sensor jitter without lag you can feel.
+      const addPt = q => {
+        rawLast = q;
+        const l = cur.p[cur.p.length - 1];
+        const d = Math.hypot(q[0] - l[0], q[1] - l[1]), t = d >= 6 ? 1 : .55 + .45 * d / 6;
+        const s = [l[0] + (q[0] - l[0]) * t, l[1] + (q[1] - l[1]) * t, l[2] * .7 + q[2] * .3];
+        if (Math.hypot(s[0] - l[0], s[1] - l[1]) < .6) return;
+        cur.p.push([r1(s[0]), r1(s[1]), r2(s[2])]);
+      };
       const pushHist = () => { PAD.hist.push(PAD.strokes.slice()); if (PAD.hist.length > 80) PAD.hist.shift(); };
       const eraseAt = q => {
         const before = PAD.strokes.length;
@@ -1516,24 +1583,36 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
       cv.onpointerdown = e => {
         if (!canWrite(e) || drawing) return;
         e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
-        drawing = true; pid = e.pointerId; pushHist();
+        drawing = true; pid = e.pointerId; rawLast = null; pushHist();
         const q = pt(e);
         if (PAD.tool === "erase") { eraseAt(q); return; }
-        cur = { w: PEN[PAD.size], p: [q] }; PAD.strokes.push(cur); strokeTo(ctx, cur, k, 0);
+        rawLast = q; cur = { w: PEN[PAD.size], p: [[r1(q[0]), r1(q[1]), r2(q[2])]] }; pred = []; schedule();
       };
       cv.onpointermove = e => {
         if (!drawing || e.pointerId !== pid) return;
-        const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+        const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
         for (const ev of (evs.length ? evs : [e])) {
           const q = pt(ev);
           if (PAD.tool === "erase") { eraseAt(q); continue; }
-          const last = cur.p[cur.p.length - 1];
-          if (Math.hypot(q[0] - last[0], q[1] - last[1]) < .8) continue;
-          cur.p.push(q); strokeTo(ctx, cur, k, cur.p.length - 1);
+          addPt(q);
         }
-        if (cur && cur.p[cur.p.length - 1][1] > PAD.pages * PAGE_H - 160) { PAD.pages++; size(); }
+        if (!cur) return;
+        const pe = e.getPredictedEvents ? e.getPredictedEvents() : [];
+        pred = pe.slice(0, 2).map(ev => { const q = pt(ev); return [q[0], q[1], cur.p[cur.p.length - 1][2]]; });
+        schedule();
+        if (cur.p[cur.p.length - 1][1] > PAD.pages * PAGE_H - 160) { PAD.pages++; size(); }
       };
-      const end = e => { if (e.pointerId !== pid) return; drawing = false; cur = null; pid = null; };
+      const end = e => {
+        if (e.pointerId !== pid) return;
+        drawing = false; pid = null;
+        if (cur) {
+          const l = cur.p[cur.p.length - 1];
+          if (rawLast && Math.hypot(rawLast[0] - l[0], rawLast[1] - l[1]) > .4) cur.p.push([r1(rawLast[0]), r1(rawLast[1]), l[2]]);
+          PAD.strokes.push(cur); inkPath(ctx, cur, k, true);
+          cur = null; pred = [];
+          if (raf) { cancelAnimationFrame(raf); raf = 0; } drawLive();
+        }
+      };
       cv.onpointerup = end; cv.onpointercancel = end;
       pad.querySelectorAll(".tool[data-t]").forEach(b => b.onclick = () => {
         const t = b.dataset.t; if (t === "erase") PAD.tool = "erase"; else { PAD.tool = "pen"; PAD.size = t; }
