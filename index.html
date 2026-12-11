@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Log" />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" content="#f6f4ef" />
   <title>Log</title>
   <link rel="icon" type="image/x-icon" href="favicon/favicon.ico" />
   <link rel="icon" type="image/png" sizes="16x16" href="favicon/favicon-16.png" />
@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="favicon/favicon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="favicon/favicon-512.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Be+Vietnam+Pro:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.24.4/babel.min.js"></script>
@@ -41,7 +41,7 @@
     /* ══════════════════════════  Design tokens  ══════════════════════════
        The ground is the only thing the theme switches. Post bands carry their
        own colour and text colour from the Pantone table in JS, injected as
-       --band / --band-ink, so they look identical on white or on black.
+       --band / --band-ink, so they look identical on paper or on black.
 
        NOT tokenised, deliberately: optical corrections and layout constants
        tied to a specific glyph width. Those are not rhythm.
@@ -49,48 +49,53 @@
     :root {
       color-scheme: light dark;
 
-      --ground: #ffffff;
-      --ink: #0e0e10;
-      --faint: #6e6e73;
-      --rule: #e3e3e6;
-      --quiet: #f2f2f3;
-      --divider: #0e0e10;
-      --divider-ink: #ffffff;
+      --ground: #f6f4ef;      /* warm paper, so the bands sit on a page, not a screen */
+      --raised: #fffdf9;
+      --ink: #141413;
+      --faint: #75736d;
+      --rule: #e2dfd6;
+      --quiet: #ecE9e1;
       --danger: #c0392b;
-      --focus: #0e0e10;
+      --focus: #141413;
+      --dock: rgba(255, 253, 249, 0.82);
+      --shadow: 0 1px 2px rgba(20, 20, 19, 0.06), 0 8px 24px rgba(20, 20, 19, 0.08);
 
       --font-prose: 'Instrument Serif', Georgia, serif;
       --font-ui: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
-      --t-micro: 10px;   /* uppercase ui labels */
-      --t-meta: 11px;    /* fields, filter inputs */
+      --t-micro: 11px;   /* labels */
+      --t-meta: 13px;    /* fields, filter inputs */
       --t-time: 12px;
-      --t-ui: 13px;      /* tabs, buttons */
-      --t-sub: 14px;     /* looking-back entries */
-      --t-body: 17px;    /* post prose */
-      --t-write: 20px;   /* compose box */
-      --t-title: 22px;   /* day headings, sign-in */
-      --lh-tight: 1.3;
-      --lh-body: 1.45;
-      --lh-loose: 1.9;
+      --t-ui: 14px;      /* buttons */
+      --t-sub: 16px;     /* looking-back entries */
+      --t-body: 19px;    /* post prose */
+      --t-write: 26px;   /* compose box */
+      --t-title: 28px;   /* sign-in, calendar month */
+      --lh-tight: 1.25;
+      --lh-body: 1.4;
+      --lh-loose: 1.8;
 
       --s1: 4px;   --s2: 8px;   --s3: 12px;
       --s4: 16px;  --s5: 20px;  --s6: 24px;
       --s7: 32px;  --s8: 40px;  --s9: 64px;
 
+      --r-sm: 8px; --r-md: 14px; --r-lg: 20px; --r-pill: 999px;
+
       --measure: 640px;
       --rhythm-page: var(--s5);
+      --dock-h: 64px;
     }
-    /* Bright ground -> dark ground. Bands are untouched by this block. */
+    /* Paper ground -> dark ground. Bands are untouched by this block. */
     :root[data-theme="dark"] {
-      --ground: #0e0e10;
-      --ink: #ffffff;
-      --faint: #8a8a90;
-      --rule: #26262a;
-      --quiet: #1b1b1f;
-      --divider: #ffffff;
-      --divider-ink: #0e0e10;
+      --ground: #111112;
+      --raised: #1a1a1c;
+      --ink: #f4f2ec;
+      --faint: #8f8d87;
+      --rule: #2a2a2d;
+      --quiet: #1f1f22;
       --danger: #ff6f61;
-      --focus: #ffffff;
+      --focus: #f4f2ec;
+      --dock: rgba(30, 30, 33, 0.82);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45);
     }
 
     /* ─────────────────────────────  Base  ───────────────────────────── */
@@ -99,135 +104,160 @@
       background: var(--ground);
       color: var(--ink);
       font-family: var(--font-ui);
+      -webkit-font-smoothing: antialiased;
       -webkit-tap-highlight-color: transparent;
     }
     ::selection { background: var(--ink); color: var(--ground); }
     :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
     input:focus-visible, textarea:focus-visible { outline: none; }
+    button { -webkit-user-select: none; user-select: none; }
+    svg { display: block; }
 
     .wordmark {
-      font-family: var(--font-prose); font-size: 19px;
-      letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink);
+      font-family: var(--font-prose); font-size: 30px; line-height: 1;
+      font-style: italic; letter-spacing: -0.01em; color: var(--ink);
     }
     .field {
       font-family: var(--font-ui); font-weight: 400;
       color: var(--ink); background: transparent;
       border: none; outline: none; width: 100%;
       border-bottom: 1px solid var(--rule);
-      letter-spacing: 0.02em; transition: border-color 0.15s;
+      transition: border-color 0.15s;
     }
     .field:focus { border-bottom-color: var(--ink); }
     .field::placeholder { color: var(--faint); }
     .micro-label {
       font-family: var(--font-ui); font-size: var(--t-micro); font-weight: 500;
-      letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint);
+      letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint);
     }
     .text-btn {
-      font-family: var(--font-ui); font-size: var(--t-micro); font-weight: 400;
-      letter-spacing: 0.04em; color: var(--faint);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 500;
+      color: var(--faint);
       background: none; border: none; cursor: pointer; padding: 0;
       transition: color 0.15s;
     }
     .solid-btn {
-      font-family: var(--font-ui); font-size: var(--t-ui); font-weight: 500;
-      letter-spacing: 0.1em; text-transform: uppercase;
+      font-family: var(--font-ui); font-size: 15px; font-weight: 600;
+      letter-spacing: 0.01em;
       color: var(--ground); background: var(--ink); border: none; cursor: pointer;
-      padding: var(--s4) var(--s7); width: 100%; transition: opacity 0.15s;
+      padding: 17px var(--s7); width: 100%; border-radius: var(--r-pill);
+      transition: opacity 0.15s, transform 0.12s;
     }
-    .solid-btn:disabled { background: var(--rule); color: var(--faint); cursor: default; }
+    .solid-btn:active:not(:disabled) { transform: scale(0.98); }
+    .solid-btn:disabled { background: var(--quiet); color: var(--faint); cursor: default; }
     .chip {
-      font-family: var(--font-ui); font-size: var(--t-micro); font-weight: 400;
-      letter-spacing: 0.04em; color: var(--ink); line-height: 1;
-      background: var(--quiet); border: 1px solid var(--rule);
-      padding: 6px 9px; cursor: pointer;
+      font-family: var(--font-ui); font-size: 12.5px; font-weight: 500;
+      color: var(--ink); line-height: 1;
+      background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r-pill);
+      padding: 8px 13px; cursor: pointer;
       display: inline-flex; align-items: center; gap: 7px;
       transition: color 0.15s, border-color 0.15s, background 0.15s;
     }
     .chip.on { color: var(--ground); background: var(--ink); border-color: var(--ink); }
-    .chip-x { font-size: var(--t-time); line-height: 1; opacity: 0.55; }
+    .chip-x { font-size: 14px; line-height: 1; opacity: 0.55; }
     .chip-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
+    /* Round, quiet controls for the header. */
+    .hdr-btn {
+      position: relative;
+      width: 38px; height: 38px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: none; border: 1px solid transparent; color: var(--ink);
+      cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .hdr-btn.on { background: var(--ink); color: var(--ground); }
+
     /* ─────────────────────────────  Login  ───────────────────────────── */
-    .login-wrap { min-height: 100vh; background: var(--ground); display: flex; flex-direction: column; }
-    .login-header {
-      border-bottom: 1px solid var(--rule);
-      padding: calc(var(--s4) + env(safe-area-inset-top)) var(--rhythm-page) var(--s3);
+    .login-wrap {
+      min-height: 100vh; min-height: 100dvh; background: var(--ground);
+      display: flex; flex-direction: column;
+      padding: calc(var(--s6) + env(safe-area-inset-top)) var(--s6) calc(var(--s6) + env(safe-area-inset-bottom));
     }
-    .login-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: var(--s8) var(--rhythm-page); }
-    .login-card { width: 100%; max-width: 320px; }
+    .login-header { max-width: 360px; width: 100%; margin: 0 auto; }
+    .login-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: var(--s8) 0; }
+    .login-card { width: 100%; max-width: 360px; }
+    .login-date {
+      font-family: var(--font-prose); font-size: 44px; line-height: 1.02;
+      letter-spacing: -0.015em; color: var(--ink); margin-bottom: var(--s2);
+    }
     .login-title {
-      font-family: var(--font-prose); font-size: var(--t-title);
-      color: var(--ink); margin-bottom: var(--s7);
+      font-family: var(--font-ui); font-size: var(--t-meta);
+      color: var(--faint); margin-bottom: var(--s8);
     }
-    .login-field { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s6); }
-    .login-input { font-size: var(--t-ui); padding: var(--s2) 0; }
-    .login-input.readonly { color: var(--faint); cursor: default; }
-    .login-btn { margin-top: var(--s1); }
+    .login-field { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s5); }
+    .login-input {
+      font-size: 16px; padding: 14px var(--s4);
+      background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r-md);
+    }
+    .login-input:focus { border-color: var(--ink); }
+    .login-input.readonly { color: var(--faint); cursor: default; background: transparent; }
+    .login-btn { margin-top: var(--s3); }
     .login-error {
       font-family: var(--font-ui); font-size: var(--t-meta);
-      color: var(--danger); margin-top: var(--s4);
+      color: var(--danger); margin-top: var(--s4); text-align: center;
     }
     .reset-link {
       margin-top: var(--s5); display: block; text-align: center; width: 100%;
-      text-decoration: underline; text-underline-offset: 3px;
     }
     .reset-link:disabled { opacity: 0.5; cursor: default; }
     .reset-sent {
       font-family: var(--font-prose); font-size: var(--t-sub);
-      color: var(--faint); text-align: center; margin-top: var(--s5); line-height: var(--lh-loose);
+      color: var(--faint); text-align: center; margin-top: var(--s5); line-height: 1.5;
     }
 
     /* ─────────────────────────────  Chrome  ───────────────────────────── */
     .app-wrap { min-height: 100vh; background: var(--ground); }
-    .sticky-nav { position: sticky; top: 0; z-index: 10; background: var(--ground); }
+    .sticky-nav {
+      position: sticky; top: 0; z-index: 10;
+      background: color-mix(in srgb, var(--ground) 88%, transparent);
+      -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+    }
     .header {
-      border-bottom: 1px solid var(--rule);
-      padding: calc(var(--s5) + env(safe-area-inset-top)) var(--rhythm-page) var(--s3);
+      padding: calc(var(--s3) + env(safe-area-inset-top)) var(--rhythm-page) var(--s3);
     }
     .bar-inner {
       max-width: var(--measure); margin: 0 auto;
-      display: flex; align-items: baseline; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between;
     }
-    .header-right { display: flex; align-items: baseline; gap: var(--s3); }
+    .brand { display: flex; align-items: baseline; gap: var(--s3); }
+    .header-right { display: flex; align-items: center; gap: 2px; }
     .live-clock {
-      font-family: var(--font-ui); font-size: var(--t-meta);
-      color: var(--faint); letter-spacing: 0.03em;
-      font-variant-numeric: tabular-nums;
+      font-family: var(--font-ui); font-size: var(--t-time); font-weight: 500;
+      color: var(--faint); font-variant-numeric: tabular-nums;
     }
-    .tab-bar { border-bottom: 1px solid var(--rule); padding: 0 var(--rhythm-page); }
-    .tab-bar .bar-inner { align-items: center; justify-content: flex-start; }
-    /* Four tabs plus Search is tight at 320px; let the row scroll rather than
-       wrap or clip. */
-    .tab-bar .bar-inner { overflow-x: auto; scrollbar-width: none; }
-    .tab-bar .bar-inner::-webkit-scrollbar { display: none; }
-    .tab {
-      font-family: var(--font-ui); font-size: 10.5px; font-weight: 400;
-      letter-spacing: 0.09em; text-transform: uppercase; color: var(--faint);
-      padding: var(--s3) 0 11px; margin-right: 17px; cursor: pointer;
-      white-space: nowrap; flex-shrink: 0;
-      border: none; border-bottom: 2px solid transparent;
-      background: none; transition: color 0.15s, border-color 0.15s;
+    .search-pip {
+      position: absolute; top: 7px; right: 7px;
+      width: 7px; height: 7px; border-radius: 50%; background: var(--danger);
+      box-shadow: 0 0 0 2px var(--ground);
     }
-    .tab.active { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
-    .search-toggle {
-      font-family: var(--font-ui); font-size: 10.5px; font-weight: 400;
-      letter-spacing: 0.09em; text-transform: uppercase; color: var(--faint);
-      padding: var(--s3) 0 11px; margin-left: auto; padding-left: var(--s3);
-      white-space: nowrap; flex-shrink: 0;
-      cursor: pointer; border: none; border-bottom: 2px solid transparent;
-      background: none; transition: color 0.15s, border-color 0.15s;
+
+    /* Bottom dock: thumb reach on a phone, centred on the column on desktop. */
+    .dock {
+      position: fixed; z-index: 20; left: 50%; transform: translateX(-50%);
+      bottom: calc(var(--s3) + env(safe-area-inset-bottom));
+      height: var(--dock-h); padding: 0 var(--s2);
       display: flex; align-items: center; gap: var(--s1);
+      background: var(--dock); border: 1px solid var(--rule); border-radius: var(--r-pill);
+      box-shadow: var(--shadow);
+      -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px);
     }
-    .search-toggle.open { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
-    /* Four tabs plus Search overflows a 320px screen at full size, which pushes
-       Search out of sight. Tighten rather than let it scroll away. */
-    @media (max-width: 360px) {
-      .tab, .search-toggle { font-size: 9.5px; letter-spacing: 0.05em; }
-      .tab { margin-right: 13px; }
-      .header-right { gap: var(--s2); }
-      :root { --rhythm-page: var(--s4); }
+    .dock-item {
+      height: 48px; min-width: 88px; padding: 0 var(--s4);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      font-family: var(--font-ui); font-size: 10.5px; font-weight: 500; letter-spacing: 0.02em;
+      color: var(--faint); background: none; border: none; border-radius: var(--r-pill);
+      cursor: pointer; transition: color 0.15s, background 0.15s;
     }
-    .search-pip { width: 5px; height: 5px; border-radius: 50%; background: var(--danger); flex-shrink: 0; }
+    .dock-item.active { color: var(--ink); }
+    .dock-count { font-variant-numeric: tabular-nums; opacity: 0.7; }
+    .dock-plus {
+      width: 52px; height: 52px; border-radius: 50%; margin: 0 var(--s1);
+      display: flex; align-items: center; justify-content: center;
+      background: var(--ink); color: var(--ground); border: none; cursor: pointer;
+      transition: transform 0.15s;
+    }
+    .dock-plus:active { transform: scale(0.94); }
+    .dock-plus.active { box-shadow: 0 0 0 3px var(--ground), 0 0 0 5px var(--ink); }
 
     /* ─────────────────────────────  Filters  ───────────────────────────── */
     .filter-panel {
@@ -238,12 +268,16 @@
     }
     .filter-panel.open { grid-template-rows: 1fr; opacity: 1; border-bottom-width: 1px; }
     .filter-clip { overflow: hidden; min-height: 0; }
-    .filter-panel-inner { padding: var(--s5) var(--rhythm-page) var(--s5); max-width: var(--measure); margin: 0 auto; }
-    .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s6); margin-bottom: var(--s5); }
+    .filter-panel-inner { padding: var(--s2) var(--rhythm-page) var(--s5); max-width: var(--measure); margin: 0 auto; }
+    .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s4); margin-bottom: var(--s5); }
     .filter-row.full { grid-template-columns: 1fr; }
     .filter-field { display: flex; flex-direction: column; gap: var(--s2); }
-    .filter-input { font-size: var(--t-meta); padding: var(--s1) 0 6px; }
-    .filter-input[type="date"] { -webkit-appearance: none; appearance: none; }
+    .filter-input {
+      font-size: var(--t-meta); padding: 11px var(--s3);
+      background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r-sm);
+    }
+    .filter-input:focus { border-color: var(--ink); }
+    .filter-input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 42px; }
     .filter-input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.45; cursor: pointer; }
     .filter-footer {
       display: flex; justify-content: space-between; align-items: center;
@@ -251,94 +285,101 @@
       padding-top: var(--s4); border-top: 1px solid var(--rule);
     }
     .filter-summary {
-      font-family: var(--font-ui); font-size: var(--t-micro);
-      color: var(--faint); letter-spacing: 0.02em;
+      font-family: var(--font-ui); font-size: 12px; color: var(--faint);
     }
     .filter-actions { display: flex; align-items: center; gap: var(--s3); margin-left: auto; }
     .accent-btn {
-      font-family: var(--font-ui); font-size: var(--t-micro); font-weight: 500;
-      letter-spacing: 0.04em; color: var(--danger);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 600;
+      color: var(--danger);
       background: none; border: none; cursor: pointer; padding: 0;
       transition: opacity 0.15s;
     }
-    .sep { color: var(--rule); font-size: var(--t-micro); }
+    .sep { color: var(--rule); font-size: 12px; }
 
     /* ─────────────────────────────  Compose  ───────────────────────────── */
     .write-panel {
-      padding: var(--s6) var(--rhythm-page) calc(var(--s8) + env(safe-area-inset-bottom));
+      padding: var(--s6) var(--rhythm-page) calc(var(--dock-h) + var(--s9) + env(safe-area-inset-bottom));
       max-width: var(--measure); margin: 0 auto;
     }
     .date-label {
-      font-family: var(--font-ui); font-size: 9.5px; font-weight: 500;
-      color: var(--faint); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: var(--s4);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 500;
+      color: var(--faint); letter-spacing: 0.02em;
     }
     .textarea {
-      width: 100%; font-family: var(--font-prose); font-size: var(--t-write); line-height: var(--lh-body);
+      width: 100%; font-family: var(--font-prose); font-size: var(--t-write); line-height: 1.3;
+      letter-spacing: -0.005em;
       color: var(--ink); background: transparent; border: none; outline: none;
-      resize: none; min-height: 180px; overflow: hidden;
-      border-bottom: 1px solid var(--rule); padding-bottom: var(--s3); caret-color: var(--ink);
+      resize: none; min-height: 200px; overflow: hidden;
+      border-bottom: 1px solid var(--rule); padding-bottom: var(--s4); caret-color: var(--ink);
     }
     .textarea::placeholder { color: var(--faint); }
-    .location-row { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s4); }
-    .location-input { font-size: var(--t-meta); padding: var(--s1) 0 5px; }
+    .location-row { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s5); }
+    .location-input { font-size: 15px; padding: var(--s2) 0; }
     .loc-btn {
-      font-family: var(--font-ui); font-size: var(--t-micro); font-weight: 500;
-      color: var(--ink); background: none; border: none; cursor: pointer;
-      letter-spacing: 0.04em; padding: 0; white-space: nowrap;
-      text-decoration: underline; text-underline-offset: 3px;
+      font-family: var(--font-ui); font-size: 12.5px; font-weight: 600;
+      color: var(--ink); background: none; cursor: pointer;
+      border: 1px solid currentColor; border-radius: var(--r-pill);
+      padding: 8px 14px; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 6px;
     }
+    .loc-btn:disabled { opacity: 0.6; cursor: default; }
     /* Map sits in its own stacking context so Leaflet's high pane z-indexes
        never climb over the sticky header or the tag suggestions. */
     .loc-map {
       position: relative; z-index: 0; isolation: isolate;
-      height: 200px; margin-top: var(--s3);
-      border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+      height: 200px; margin-top: var(--s4); border-radius: var(--r-md); overflow: hidden;
+      border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
     }
     .loc-meta {
       display: flex; justify-content: space-between; gap: var(--s3);
-      font-family: var(--font-ui); font-size: var(--t-micro); letter-spacing: 0.04em;
+      font-family: var(--font-ui); font-size: 12px;
       margin-top: var(--s2); opacity: 0.8;
     }
     .loc-pin {
       width: 16px; height: 16px; border-radius: 50%;
-      background: #0e0e10; border: 3px solid #ffffff; box-shadow: 0 0 0 1px #0e0e10;
+      background: #141413; border: 3px solid #ffffff; box-shadow: 0 0 0 1px #141413;
     }
     .nearby { margin-top: var(--s4); }
     .nearby-chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
-    .nearby-dist { opacity: 0.6; margin-left: 2px; }
+    .nearby-dist { opacity: 0.6; margin-left: 2px; font-weight: 400; }
     .write-band .chip.on { background: var(--band-ink); color: var(--band); border-color: var(--band-ink); }
-    .post-loc a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-    .tag-block { margin-top: var(--s5); margin-bottom: var(--s7); position: relative; }
-    .tag-input { font-size: var(--t-meta); padding: var(--s1) 0 5px; margin-top: var(--s2); }
+    .post-loc a { color: inherit; text-decoration: none; }
+    .tag-block { margin-top: var(--s6); margin-bottom: var(--s7); position: relative; }
+    .tag-input { font-size: 15px; padding: var(--s2) 0; margin-top: var(--s2); }
     .tag-suggest {
-      position: absolute; left: 0; right: 0; top: 100%; z-index: 5;
-      background: var(--ground); border: 1px solid var(--rule); border-top: none;
+      position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5;
+      background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r-md);
+      overflow: hidden; box-shadow: var(--shadow);
     }
     .tag-suggest button {
       display: block; width: 100%; text-align: left;
       font-family: var(--font-ui); font-size: var(--t-meta);
       color: var(--ink); background: none; border: none; cursor: pointer;
-      padding: var(--s2) var(--s3); transition: background 0.12s;
+      padding: var(--s3) var(--s4); transition: background 0.12s;
     }
-    .cancel-edit-btn { margin-top: var(--s3); display: block; text-align: center; width: 100%; }
+    .cancel-edit-btn { margin-top: var(--s4); display: block; text-align: center; width: 100%; }
 
     /* The compose screen is painted in the colour the post will keep, so what
        you write on is what you get. --band / --band-ink come from JS. */
     .write-band {
       background: var(--band, var(--ground));
       color: var(--band-ink, var(--ink));
-      min-height: calc(100vh - 100px);
+      min-height: calc(100vh - 62px); min-height: calc(100dvh - 62px);
+      transition: background 0.3s ease;
     }
     .write-band .date-row {
-      display: flex; justify-content: space-between; align-items: baseline;
-      gap: var(--s3); margin-bottom: var(--s4);
+      display: flex; justify-content: space-between; align-items: center;
+      gap: var(--s3); margin-bottom: var(--s5);
     }
-    .write-band .date-label { color: inherit; opacity: 0.75; margin-bottom: 0; }
+    .write-band .date-label { color: inherit; opacity: 0.8; }
     .colour-note {
-      font-family: var(--font-ui); font-size: 9.5px; font-weight: 500;
-      letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.7;
-      white-space: nowrap;
+      font-family: var(--font-ui); font-size: 11px; font-weight: 500;
+      white-space: nowrap; opacity: 0.85;
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+      border-radius: var(--r-pill); padding: 5px 10px 5px 7px;
     }
+    .colour-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--band); box-shadow: inset 0 0 0 1px currentColor; }
     .write-band .textarea,
     .write-band .field {
       color: inherit; caret-color: currentColor;
@@ -348,12 +389,15 @@
     .write-band .field:focus { border-bottom-color: currentColor; }
     .write-band .textarea::placeholder,
     .write-band .field::placeholder { color: inherit; opacity: 0.5; }
-    .write-band .micro-label { color: inherit; opacity: 0.7; }
+    .write-band .micro-label { color: inherit; opacity: 0.75; }
     .write-band .loc-btn,
     .write-band .text-btn { color: inherit; }
-    .write-band .chip { background: transparent; border-color: currentColor; color: inherit; }
+    .write-band .chip {
+      background: color-mix(in srgb, currentColor 8%, transparent);
+      border-color: color-mix(in srgb, currentColor 40%, transparent); color: inherit;
+    }
     .write-band .solid-btn { background: var(--band-ink); color: var(--band); }
-    .write-band .solid-btn:disabled { opacity: 0.45; }
+    .write-band .solid-btn:disabled { opacity: 0.4; }
     .write-band .tag-suggest { background: var(--band); border-color: currentColor; }
     .write-band .tag-suggest button { color: inherit; }
     @media (hover: hover) {
@@ -361,70 +405,85 @@
     }
 
     /* ─────────────────────────────  Log  ─────────────────────────────
-       Posts are edge-to-edge colour bands with no gaps, so the ground is
-       barely visible in the feed. --band / --band-ink come from JS. */
+       Each day is a card on the paper. Inside it, posts stay as touching
+       colour bands with no gaps. --band / --band-ink come from JS. */
     .log-panel {
       max-width: var(--measure); margin: 0 auto;
-      padding-bottom: calc(var(--s9) + env(safe-area-inset-bottom));
+      padding: var(--s2) var(--s3) calc(var(--dock-h) + var(--s9) + env(safe-area-inset-bottom));
     }
+    .day-group { margin-bottom: var(--s6); }
     .day-header {
-      background: var(--divider); color: var(--divider-ink);
-      padding: var(--s4) var(--rhythm-page) var(--s3);
-      display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3);
+      padding: var(--s4) var(--s2) var(--s3);
+      display: flex; align-items: flex-end; gap: var(--s3);
     }
-    .day-title { font-family: var(--font-prose); font-size: var(--t-title); }
+    /* UI face, not the serif: Instrument Serif's 1 reads as an l, so "11" became "ll". */
+    .day-num {
+      font-family: var(--font-ui); font-size: 40px; font-weight: 500; line-height: 0.8;
+      letter-spacing: -0.04em; font-variant-numeric: tabular-nums; min-width: 1.15em;
+    }
+    .day-words { display: flex; flex-direction: column; gap: 2px; padding-bottom: 1px; }
+    .day-title { font-family: var(--font-ui); font-size: 14px; font-weight: 600; line-height: 1.1; }
+    .day-sub { font-family: var(--font-ui); font-size: 12px; color: var(--faint); line-height: 1.1; }
     .day-count {
-      font-family: var(--font-ui); font-size: 9.5px; font-weight: 500;
-      letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85;
+      margin-left: auto; padding-bottom: 1px;
+      font-family: var(--font-ui); font-size: 12px; color: var(--faint);
+      font-variant-numeric: tabular-nums;
     }
+    .day-posts { border-radius: var(--r-lg); overflow: hidden; }
     .post {
       background: var(--band); color: var(--band-ink);
-      padding: var(--s4) var(--rhythm-page) 17px;
+      padding: var(--s4) var(--s4) var(--s3);
+      display: grid; grid-template-columns: 44px 1fr; column-gap: var(--s2);
     }
-    .post.new { animation: fadeSlide 0.3s ease; }
+    .post.new { animation: fadeSlide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
     @keyframes fadeSlide {
-      from { opacity: 0; transform: translateY(-6px); }
+      from { opacity: 0; transform: translateY(-8px); }
       to { opacity: 1; transform: translateY(0); }
     }
     .post-time {
-      font-family: var(--font-ui); font-size: 9.5px; font-weight: 500;
-      letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.82;
-      font-variant-numeric: tabular-nums;
+      font-family: var(--font-ui); font-size: var(--t-time); font-weight: 500;
+      opacity: 0.75; font-variant-numeric: tabular-nums;
+      padding-top: 5px;
     }
+    .post-body { min-width: 0; }
     .post-text {
       font-family: var(--font-prose); font-size: var(--t-body); line-height: var(--lh-body);
-      white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 7px;
+      white-space: pre-wrap; overflow-wrap: anywhere;
     }
     /* Inverted rather than a fixed highlight colour — guaranteed to read on
        every one of the 28 bands. */
-    .post-text mark { background: currentColor; color: var(--band); padding: 0 2px; }
+    .post-text mark { background: currentColor; color: var(--band); padding: 0 2px; border-radius: 3px; }
     .post-meta {
-      display: flex; flex-wrap: wrap; align-items: center;
-      gap: var(--s1) var(--s3); margin-top: var(--s2);
-      font-family: var(--font-ui); font-size: 9.5px; letter-spacing: 0.06em;
+      display: flex; align-items: flex-start; gap: var(--s2);
+      margin-top: var(--s2); margin-bottom: -4px;
+      font-family: var(--font-ui); font-size: 12px;
     }
-    .post-loc { text-transform: uppercase; opacity: 0.82; }
+    .post-info {
+      flex: 1; min-width: 0; min-height: 32px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s3);
+    }
+    .post-loc { opacity: 0.85; display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+    .post-loc svg { flex-shrink: 0; opacity: 0.8; }
     .post-tag {
-      font: inherit; font-weight: 500; color: inherit; opacity: 0.85;
+      font: inherit; font-weight: 500; color: inherit; opacity: 0.8;
       background: none; border: none; padding: 0; cursor: pointer;
       transition: opacity 0.15s;
     }
-    .post-actions { margin-left: auto; display: flex; padding-left: var(--s3); }
+    .post-actions { margin-left: auto; display: flex; gap: 2px; margin-right: -6px; }
     .icon-btn {
       background: none; border: none; cursor: pointer; padding: 0;
-      width: 38px; height: 38px; margin: -12px 0; flex-shrink: 0;
+      width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
-      color: inherit; opacity: 0.7; line-height: 1; transition: opacity 0.15s;
+      color: inherit; opacity: 0.55; line-height: 1; transition: opacity 0.15s, background 0.15s;
     }
-    .edit-btn { font-size: var(--t-ui); }
-    .delete-btn { font-size: 18px; }
     .delete-btn.confirming {
-      font-family: var(--font-ui); font-size: 9.5px; font-weight: 500;
-      letter-spacing: 0.04em; opacity: 1; width: auto; padding: 0 var(--s1);
+      font-family: var(--font-ui); font-size: 11.5px; font-weight: 600;
+      opacity: 1; width: auto; padding: 0 var(--s3);
+      background: var(--band-ink); color: var(--band); border-radius: var(--r-pill);
     }
     .empty-state {
       padding: var(--s9) var(--rhythm-page); text-align: center; color: var(--faint);
-      font-family: var(--font-prose); font-size: var(--t-body); line-height: var(--lh-loose);
+      font-family: var(--font-prose); font-size: 22px; line-height: 1.5;
     }
 
     /* ─────────────────────────────  Calendar  ─────────────────────────────
@@ -432,85 +491,102 @@
        arbitrary, so no single number colour would stay legible on all of them. */
     .cal-panel {
       max-width: var(--measure); margin: 0 auto;
-      padding: var(--s5) var(--rhythm-page) calc(var(--s9) + env(safe-area-inset-bottom));
+      padding: var(--s4) var(--rhythm-page) calc(var(--dock-h) + var(--s9) + env(safe-area-inset-bottom));
     }
-    .cal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s5); }
-    .cal-title { font-family: var(--font-prose); font-size: var(--t-title); }
-    .cal-nav { display: flex; gap: var(--s1); }
+    .cal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s6); }
+    .cal-title { font-family: var(--font-prose); font-size: 34px; line-height: 1; letter-spacing: -0.01em; }
+    .cal-nav { display: flex; gap: var(--s2); }
     .cal-nav button {
-      width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
-      background: none; border: 1px solid var(--rule); color: var(--ink);
-      font-size: var(--t-ui); cursor: pointer; transition: border-color 0.15s;
+      width: 40px; height: 40px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--raised); border: 1px solid var(--rule); color: var(--ink);
+      cursor: pointer; transition: border-color 0.15s;
     }
-    .cal-dow { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--s1); margin-bottom: var(--s2); }
+    .cal-dow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: var(--s2); }
     .cal-dow span {
-      font-family: var(--font-ui); font-size: 8.5px; font-weight: 500;
-      letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); text-align: center;
+      font-family: var(--font-ui); font-size: 11px; font-weight: 500;
+      color: var(--faint); text-align: center;
     }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--s1); }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px 6px; }
     .cal-cell {
       background: none; border: none; padding: 0; cursor: pointer;
-      display: flex; flex-direction: column; gap: 3px; align-items: stretch;
+      display: flex; flex-direction: column; gap: 4px; align-items: stretch;
+      color: var(--ink);
     }
     .cal-cell:disabled, .cal-cell.empty { cursor: default; }
-    .cal-num { font-family: var(--font-ui); font-size: 10px; color: var(--faint); text-align: center; }
-    .cal-cell.today .cal-num, .cal-cell.selected .cal-num { color: var(--ink); font-weight: 500; }
-    .cal-swatch {
-      height: 28px; display: flex; flex-direction: column;
-      border: 1px solid var(--rule); overflow: hidden;
+    .cal-num { font-family: var(--font-ui); font-size: 12px; color: var(--faint); text-align: center; font-variant-numeric: tabular-nums; }
+    .cal-cell.has .cal-num { color: var(--ink); font-weight: 500; }
+    .cal-cell.today .cal-num {
+      align-self: center; min-width: 22px; padding: 1px 5px; border-radius: var(--r-pill);
+      background: var(--ink); color: var(--ground); font-weight: 600;
     }
-    .cal-cell.has .cal-swatch { border-color: transparent; }
-    .cal-cell.selected .cal-swatch { outline: 2px solid var(--ink); outline-offset: 1px; }
-    .cal-cell.today .cal-swatch { border-color: var(--ink); }
+    .cal-swatch {
+      height: 34px; display: flex; flex-direction: column;
+      background: var(--quiet); border-radius: var(--r-sm); overflow: hidden;
+    }
+    .cal-cell.selected .cal-swatch { outline: 2px solid var(--ink); outline-offset: 2px; }
     .cal-stripe { flex: 1 1 0; min-height: 0; }
     .cal-foot {
-      margin-top: var(--s5); font-family: var(--font-ui); font-size: 9.5px;
-      color: var(--faint); letter-spacing: 0.04em;
+      margin-top: var(--s6); font-family: var(--font-ui); font-size: 12px;
+      color: var(--faint);
       display: flex; justify-content: space-between; gap: var(--s3);
     }
 
     /* ─────────────────────────────  Looking back  ───────────────────────────── */
-    .lookback { background: var(--quiet); }
+    .lookback {
+      background: var(--raised); border: 1px solid var(--rule);
+      border-radius: var(--r-lg); margin: var(--s2) 0 var(--s2); overflow: hidden;
+    }
     .lookback-toggle {
-      width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3);
-      font-family: var(--font-ui); font-size: 9.5px; font-weight: 500;
-      letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink);
+      width: 100%; display: flex; justify-content: space-between; align-items: center; gap: var(--s3);
+      font-family: var(--font-ui); font-size: 13px; font-weight: 600; color: var(--ink);
       background: none; border: none;
-      padding: var(--s3) var(--rhythm-page); cursor: pointer;
+      padding: var(--s4); cursor: pointer; text-align: left;
     }
-    .lookback-group { padding: 0 var(--rhythm-page) var(--s2); }
+    .lookback-toggle .lb-left { display: flex; align-items: center; gap: var(--s2); }
+    .lookback-toggle .lb-right { font-weight: 500; color: var(--faint); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+    .lb-chev { transition: transform 0.2s; }
+    .lookback-open .lb-chev { transform: rotate(180deg); }
+    .lookback-group { padding: 0 var(--s4) var(--s3); }
     .lookback-label {
-      font-family: var(--font-prose); font-size: var(--t-sub); font-style: italic;
-      color: var(--faint); padding: var(--s3) 0 var(--s1);
+      font-family: var(--font-prose); font-size: 18px; font-style: italic;
+      color: var(--faint); padding: var(--s2) 0 var(--s1);
     }
-    .lookback-entry { padding: var(--s2) 0; border-top: 1px solid var(--rule); display: flex; gap: var(--s3); }
+    .lookback-entry { padding: var(--s3) 0; border-top: 1px solid var(--rule); display: flex; gap: var(--s3); }
     .lookback-date {
-      font-family: var(--font-ui); font-size: 9.5px;
-      color: var(--faint); letter-spacing: 0.04em; white-space: nowrap; padding-top: 3px;
-      flex: 0 0 58px;
+      font-family: var(--font-ui); font-size: 12px;
+      color: var(--faint); white-space: nowrap; padding-top: 3px;
+      flex: 0 0 52px; font-variant-numeric: tabular-nums;
     }
     .lookback-text {
-      font-family: var(--font-prose); font-size: var(--t-sub); line-height: var(--lh-body);
+      font-family: var(--font-prose); font-size: 17px; line-height: var(--lh-body);
       color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere;
     }
 
     /* ─────────────────────────────  Hover  ───────────────────────────── */
     @media (hover: hover) {
-      .solid-btn:hover:not(:disabled) { opacity: 0.85; }
+      .solid-btn:hover:not(:disabled) { opacity: 0.88; }
       .text-btn:hover { color: var(--ink); }
+      .write-band .text-btn:hover { opacity: 0.7; }
+      .hdr-btn:hover:not(.on) { background: var(--quiet); }
       .signout-btn:hover { color: var(--danger); }
-      .tab:hover { color: var(--ink); }
-      .search-toggle:hover { color: var(--ink); }
+      .dock-item:hover { color: var(--ink); }
       .accent-btn:hover { opacity: 0.75; }
-      .loc-btn:hover { opacity: 0.7; }
+      .loc-btn:hover:not(:disabled) { opacity: 0.7; }
       .chip:hover:not(.on) { border-color: var(--ink); }
       .post-tag:hover { opacity: 1; }
-      .icon-btn:hover { opacity: 1; }
+      .icon-btn:hover { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
+      .delete-btn.confirming:hover { background: var(--band-ink); }
       .cancel-edit-btn:hover { color: var(--danger); }
       .tag-suggest button:hover { background: var(--quiet); }
-      .lookback-toggle:hover { opacity: 0.75; }
+      .lookback-toggle:hover { background: var(--quiet); }
       .cal-nav button:hover { border-color: var(--ink); }
-      .cal-cell:not(.empty):hover .cal-swatch { outline: 1px solid var(--faint); outline-offset: 1px; }
+      .cal-cell:not(.empty):not(:disabled):hover .cal-swatch { outline: 1px solid var(--faint); outline-offset: 2px; }
+    }
+
+    @media (max-width: 360px) {
+      :root { --rhythm-page: var(--s4); }
+      .dock-item { min-width: 72px; padding: 0 var(--s2); }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -527,8 +603,8 @@
     const SUPABASE_URL = "https://ifnfoxgqugtilyergnsb.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlmbmZveGdxdWd0aWx5ZXJnbnNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxNDEzMDUsImV4cCI6MjA5NTcxNzMwNX0.-ceyZylPUMEj6Z13vPET7xFq5Zm1tUlz4OeYlvVBPYU";
     const OWNER_EMAIL = "deadskyiv@gmail.com";
-    const DARK_GROUND = "#0e0e10";
-    const LIGHT_GROUND = "#ffffff";
+    const DARK_GROUND = "#111112";
+    const LIGHT_GROUND = "#f6f4ef";
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     // localStorage throws in some private-browsing contexts; a throw here would
@@ -550,6 +626,16 @@
 
     function formatShortDate(date) {
       return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    }
+
+    // "Today", "Yesterday", else the weekday.
+    function dayName(date, now) {
+      const a = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diff = Math.round((b - a) / 86400000);
+      if (diff === 0) return "Today";
+      if (diff === 1) return "Yesterday";
+      return date.toLocaleDateString("en-GB", { weekday: "long" });
     }
 
     function groupByDate(entries) {
@@ -1134,6 +1220,35 @@
       return [theme, cycle];
     }
 
+    /* ─────────────────────────  Icons  ─────────────────────────
+       One stroke weight, one grid, drawn inline so they follow currentColor. */
+    const ICON_PATHS = {
+      search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,
+      sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>,
+      moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
+      auto: <><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" /></>,
+      exit: <><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M10 16l-4-4 4-4M6 12h10" /></>,
+      plus: <path d="M12 5v14M5 12h14" />,
+      list: <path d="M4 6h16M4 12h16M4 18h10" />,
+      calendar: <><rect x="4" y="5" width="16" height="15" rx="2.5" /><path d="M4 10h16M9 3v4M15 3v4" /></>,
+      pencil: <path d="M14.5 5.5l4 4L9 19H5v-4z M13 7l4 4" />,
+      trash: <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />,
+      pin: <><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></>,
+      gps: <><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" fill="currentColor" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" /></>,
+      left: <path d="M14.5 6l-6 6 6 6" />,
+      right: <path d="M9.5 6l6 6-6 6" />,
+      down: <path d="M6 9.5l6 6 6-6" />,
+      history: <><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v4h4M12 8v4l3 2" /></>,
+    };
+    function Icon({ name, size = 20, stroke = 1.6 }) {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {ICON_PATHS[name]}
+        </svg>
+      );
+    }
+
     function TagInput({ tags, setTags, suggestions }) {
       const [draft, setDraft] = useState("");
       const normalized = normalizeTag(draft);
@@ -1229,7 +1344,8 @@
           <div className="login-header"><span className="wordmark">Log</span></div>
           <div className="login-body">
             <form className="login-card" onSubmit={signIn}>
-              <div className="login-title">Sign in</div>
+              <div className="login-date">{new Date().toLocaleDateString("en-GB", { weekday: "long" })},<br />{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</div>
+              <div className="login-title">Sign in to keep writing.</div>
               <div className="login-field">
                 <span className="micro-label">Email</span>
                 <input className="field login-input readonly" type="email" value={OWNER_EMAIL} readOnly />
@@ -1700,33 +1816,25 @@
           <div className="sticky-nav">
             <div className="header">
               <div className="bar-inner">
-                <span className="wordmark">Log</span>
-                <div className="header-right">
+                <div className="brand">
+                  <span className="wordmark">Log</span>
                   <span className="live-clock">{formatTime(now)}</span>
-                  <button className="text-btn" onClick={cycleTheme} title="Light, dark or follow the system">{theme}</button>
-                  <button className="text-btn signout-btn" onClick={() => db.auth.signOut()}>sign out</button>
                 </div>
-              </div>
-            </div>
-
-            <div className="tab-bar">
-              <div className="bar-inner">
-                <button className={`tab ${view === "log" ? "active" : ""}`} onClick={() => setView("log")}>
-                  {entriesTabLabel}
-                </button>
-                <button className={`tab ${view === "write" ? "active" : ""}`} onClick={startCompose}>
-                  {editingEntry ? "Editing" : "+ New"}
-                </button>
-                <button className={`tab ${view === "calendar" ? "active" : ""}`} onClick={() => setView("calendar")}>
-                  Calendar
-                </button>
-                <button
-                  className={`search-toggle ${filterOpen ? "open" : ""}`}
-                  onClick={() => setFilterOpen(f => !f)}
-                >
-                  Search
-                  {hasActiveFilters && <span className="search-pip" />}
-                </button>
+                <div className="header-right">
+                  <button className={`hdr-btn ${filterOpen ? "on" : ""}`} onClick={() => setFilterOpen(f => !f)}
+                    title="Search and filter" aria-label="Search and filter" aria-expanded={filterOpen}>
+                    <Icon name="search" />
+                    {hasActiveFilters && <span className="search-pip" />}
+                  </button>
+                  <button className="hdr-btn" onClick={cycleTheme}
+                    title={`Theme: ${theme}. Tap for ${theme === "auto" ? "light" : theme === "light" ? "dark" : "auto"}.`}
+                    aria-label={`Theme: ${theme}`}>
+                    <Icon name={theme === "light" ? "sun" : theme === "dark" ? "moon" : "auto"} />
+                  </button>
+                  <button className="hdr-btn signout-btn" onClick={() => db.auth.signOut()} title="Sign out" aria-label="Sign out">
+                    <Icon name="exit" />
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1844,14 +1952,14 @@
                     ? `Editing — ${formatDate(new Date(editingEntry.timestamp))}`
                     : formatDate(now)}
                 </span>
-                {composeColour && <span className="colour-note">{composeColour.name}</span>}
+                {composeColour && <span className="colour-note"><span className="colour-dot" />{composeColour.name}</span>}
               </div>
               <textarea
                 ref={textRef}
                 className="textarea"
                 value={text}
                 onChange={e => setText(e.target.value)}
-                placeholder="What's happening right now..."
+                placeholder="What's happening right now?"
                 rows={6}
               />
               <div className="location-row">
@@ -1862,7 +1970,8 @@
                   placeholder="Location (optional)"
                 />
                 <button className="loc-btn" onClick={getLocation} disabled={locLoading}>
-                  {locLoading ? "Locating..." : coords ? "Refresh GPS" : "Use GPS"}
+                  <Icon name="gps" size={15} stroke={1.8} />
+                  {locLoading ? "Locating..." : coords ? "Refresh" : "Use GPS"}
                 </button>
               </div>
               {coords && (
@@ -1947,8 +2056,8 @@
               <div className="cal-head">
                 <span className="cal-title">{formatMonth(calMonth)}</span>
                 <div className="cal-nav">
-                  <button onClick={() => setCalMonth(m => addMonths(m, -1))} title="Previous month">‹</button>
-                  <button onClick={() => setCalMonth(m => addMonths(m, 1))} title="Next month">›</button>
+                  <button onClick={() => setCalMonth(m => addMonths(m, -1))} title="Previous month" aria-label="Previous month"><Icon name="left" size={18} /></button>
+                  <button onClick={() => setCalMonth(m => addMonths(m, 1))} title="Next month" aria-label="Next month"><Icon name="right" size={18} /></button>
                 </div>
               </div>
               <div className="cal-dow">
@@ -1994,8 +2103,8 @@
               {showLookback && (
                 <div className={`lookback ${lookbackOpen ? "lookback-open" : ""}`}>
                   <button className="lookback-toggle" onClick={() => setLookbackOpen(o => !o)}>
-                    <span>Looking back</span>
-                    <span>{lookBackCount} {lookBackCount === 1 ? "entry" : "entries"} {lookbackOpen ? "−" : "+"}</span>
+                    <span className="lb-left"><Icon name="history" size={18} />On this day</span>
+                    <span className="lb-right">{lookBackCount} {lookBackCount === 1 ? "entry" : "entries"}<span className="lb-chev"><Icon name="down" size={16} /></span></span>
                   </button>
                   {lookbackOpen && lookBack.map(group => (
                     <div key={group.monthsAgo} className="lookback-group">
@@ -2017,16 +2126,21 @@
                 <div className="empty-state">
                   {hasActiveFilters
                     ? <>No entries match your filters.<br /><span style={{ fontSize: 13 }}>Adjust or clear to see more.</span></>
-                    : <>Nothing logged yet.<br />Tap <em>+ New</em> to record your first entry.</>
+                    : <>Nothing logged yet.<br />Tap <em>+</em> to record your first entry.</>
                   }
                 </div>
               ) : (
                 sortedDates.map(dateKey => (
                   <div key={dateKey} className="day-group">
                     <div className="day-header">
-                      <span className="day-title">{formatDate(new Date(dateKey))}</span>
+                      <span className="day-num">{new Date(dateKey).getDate()}</span>
+                      <span className="day-words">
+                        <span className="day-title">{dayName(new Date(dateKey), now)}</span>
+                        <span className="day-sub">{new Date(dateKey).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</span>
+                      </span>
                       <span className="day-count">{grouped[dateKey].length} {grouped[dateKey].length === 1 ? "entry" : "entries"}</span>
                     </div>
+                    <div className="day-posts">
                     {grouped[dateKey].map(entry => {
                       const colour = postColours.get(entry.id) || { bg: "var(--quiet)", ink: "var(--ink)" };
                       return (
@@ -2037,10 +2151,13 @@
                         title={colour.name}
                       >
                         <div className="post-time">{formatTime(new Date(entry.timestamp))}</div>
+                        <div className="post-body">
                         <div className="post-text">{renderText(entry.text)}</div>
                         <div className="post-meta">
+                          <div className="post-info">
                           {entry.location && (
                             <span className="post-loc">
+                              <Icon name="pin" size={13} stroke={1.8} />
                               {entry.lat != null && entry.lng != null ? (
                                 <a href={`https://www.openstreetmap.org/?mlat=${entry.lat}&mlon=${entry.lng}#map=17/${entry.lat}/${entry.lng}`}
                                   target="_blank" rel="noopener noreferrer">{entry.location}</a>
@@ -2050,25 +2167,43 @@
                           {(entry.tags || []).map(tag => (
                             <button key={tag} className="post-tag" onClick={() => filterByTag(tag)}>#{tag}</button>
                           ))}
+                          </div>
                           <div className="post-actions">
-                            <button className="icon-btn edit-btn" onClick={() => startEdit(entry)} title="Edit">✎</button>
+                            <button className="icon-btn edit-btn" onClick={() => startEdit(entry)} title="Edit" aria-label="Edit"><Icon name="pencil" size={17} /></button>
                             <button
                               className={`icon-btn delete-btn ${confirmDelete === entry.id ? "confirming" : ""}`}
                               onClick={() => requestDelete(entry.id)}
                               title={confirmDelete === entry.id ? "Tap again to delete" : "Delete"}
                             >
-                              {confirmDelete === entry.id ? "sure?" : "×"}
+                              {confirmDelete === entry.id ? "Delete?" : <Icon name="trash" size={17} />}
                             </button>
                           </div>
+                        </div>
                         </div>
                       </div>
                       );
                     })}
+                    </div>
                   </div>
                 ))
               )}
             </div>
           )}
+
+          <nav className="dock" aria-label="Views">
+            <button className={`dock-item ${view === "log" ? "active" : ""}`} onClick={() => setView("log")}>
+              <Icon name="list" size={20} />
+              <span>Entries{entries.length > 0 && <span className="dock-count"> {hasActiveFilters ? `${filteredEntries.length}/${entries.length}` : entries.length}</span>}</span>
+            </button>
+            <button className={`dock-plus ${view === "write" ? "active" : ""}`} onClick={startCompose}
+              title={editingEntry ? "Editing an entry" : "New entry"} aria-label="New entry">
+              <Icon name={editingEntry && view === "write" ? "pencil" : "plus"} size={24} stroke={2} />
+            </button>
+            <button className={`dock-item ${view === "calendar" ? "active" : ""}`} onClick={() => setView("calendar")}>
+              <Icon name="calendar" size={20} />
+              <span>Calendar</span>
+            </button>
+          </nav>
         </div>
       );
     }
