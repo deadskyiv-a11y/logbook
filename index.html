@@ -1055,6 +1055,16 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
     const LINKRE = /\[\[([^\[\]\n]{1,60})\]\]/g;
     const linksOf = x => [...String(x || "").matchAll(LINKRE)].map(m => m[1].trim()).filter(Boolean);
     const plain = x => String(x || "").replace(LINKRE, "$1");
+    // Links ignore capitals: [[Wifey]] and [[wifey]] are one link. Each is
+    // shown with the spelling used most, the newest winning a tie.
+    const linkKeys = x => [...new Set(linksOf(x).map(l => l.toLowerCase()))];
+    function linkNames() {
+      const c = new Map();
+      rows.forEach(e => linksOf(e.text).forEach(l => { const k = l.toLowerCase(), m = c.get(k) || {}; m[l] = (m[l] || 0) + 1; c.set(k, m); }));
+      const out = new Map();
+      c.forEach((m, k) => out.set(k, Object.entries(m).sort((a, b) => b[1] - a[1])[0][0]));
+      return out;
+    }
     const rich = x => esc(x).replace(/\[\[([^\[\]\n]{1,60})\]\]/g, (m, l) => `<i class="lk" data-l="${l}">${l}</i>`);
     const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const dayKey = d => d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
@@ -1691,7 +1701,7 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
         box.querySelector("button").onclick = openInkPad;
       };
       C.afterInk = () => { drawInkPrev(); $("cgo").disabled = !canSave(); saveDraft(); };
-      const known = () => [...new Set(rows.filter(x => !isSealed(x)).flatMap(x => linksOf(x.text)))];
+      const known = () => { const names = linkNames(); return [...new Set(rows.filter(x => !isSealed(x)).flatMap(x => linkKeys(x.text)))].map(k => names.get(k) || k); };
       const showLinks = () => {
         const v = ta.value, have = linksOf(v);
         const sug = known().filter(k => !have.some(h => h.toLowerCase() === k.toLowerCase()) && new RegExp("\\b" + reEsc(k) + "\\b", "i").test(plain(v))).slice(0, 5);
@@ -2030,7 +2040,7 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
       let km = 0; for (let i = 1; i < chron.length; i++) if (chron[i].location !== chron[i - 1].location) km += hav(chron[i - 1], chron[i]);
       const top = arr => { const c = {}; arr.forEach(x => { c[x] = (c[x] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0] || ["", 0]; };
       const bd = top(open.map(e => dayKey(T(e)))), bdd = bd[0] ? new Date(...bd[0].split("-").map(Number)) : null;
-      const ml = top(open.flatMap(e => linksOf(e.text))), mp = top(open.filter(e => e.location).map(e => spotOf(e.location))), mm = top(open.map(e => T(e).getMonth()));
+      const ml0 = top(open.flatMap(e => linkKeys(e.text))), ml = [ml0[0] ? linkNames().get(ml0[0]) || ml0[0] : "", ml0[1]], mp = top(open.filter(e => e.location).map(e => spotOf(e.location))), mm = top(open.map(e => T(e).getMonth()));
       const pics = open.reduce((s, e) => s + picsOf(e).length, 0), sealed = all.filter(isSealed).length;
       return { all, km: Math.round(km * 1.25), bd, bdd, ml, mp, mm, pics, sealed };
     }
@@ -2081,9 +2091,10 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
     function closeSheet() { $("thread").classList.remove("on"); if ($("entry").style.display !== "block") lockScroll(false); }
     const since = list => { const f = list[list.length - 1]; return f ? " since " + T(f).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : ""; };
     function openThread(l) {
-      const lo = l.toLowerCase(), list = visible().filter(e => !isSealed(e) && linksOf(e.text).some(x => x.toLowerCase() === lo));
-      const co = {}; list.forEach(e => linksOf(e.text).forEach(x => { if (x.toLowerCase() !== lo) co[x] = (co[x] || 0) + 1; }));
-      const top = Object.entries(co).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const lo = l.toLowerCase(), names = linkNames(), list = visible().filter(e => !isSealed(e) && linkKeys(e.text).includes(lo));
+      l = names.get(lo) || l;
+      const co = {}; list.forEach(e => linkKeys(e.text).forEach(x => { if (x !== lo) co[x] = (co[x] || 0) + 1; }));
+      const top = Object.entries(co).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([x, n]) => [names.get(x) || x, n]);
       const pl = {}; list.forEach(e => { if (e.location) pl[e.location] = (pl[e.location] || 0) + 1; });
       const tp = Object.entries(pl).sort((a, b) => b[1] - a[1])[0];
       sheet(`<i>${esc(l)}</i>`, `${list.length} ${list.length === 1 ? "entry" : "entries"}${since(list)}${tp ? " · mostly at " + esc(tp[0]) : ""}`,
@@ -2091,8 +2102,8 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
     }
     function openPlace(l) {
       const list = visible().filter(e => e.location === l);
-      const lk = {}; list.filter(e => !isSealed(e)).forEach(e => linksOf(e.text).forEach(x => { lk[x] = (lk[x] || 0) + 1; }));
-      const top = Object.entries(lk).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const names = linkNames(), lk = {}; list.filter(e => !isSealed(e)).forEach(e => linkKeys(e.text).forEach(x => { lk[x] = (lk[x] || 0) + 1; }));
+      const top = Object.entries(lk).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([x, n]) => [names.get(x) || x, n]);
       sheet(esc(spotOf(l) || l), `${esc(townOf(l))} · ${list.length} ${list.length === 1 ? "entry" : "entries"}${since(list)}`,
         top.length ? `<div class="rel">Talked about here ${top.map(([x, n]) => `<button class="chip" data-l="${esc(x)}"><i>${esc(x)}</i> <span class="nd">${n}</span></button>`).join("")}</div>` : "", list);
     }
@@ -2326,6 +2337,7 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
        ?selftest=1 runs the original checks plus the redesign's. */
     function runSelfTest2() {
       const fails = runSelfTest(), ok = (n, c) => { if (!c) fails.push(n); };
+      ok("links ignore capitals", linkKeys("[[Wifey]] and [[wifey]]").length === 1);
       ok("linksOf finds links", linksOf("a [[Raybow]] b [[beach road]]").join("|") === "Raybow|beach road");
       ok("plain strips brackets", plain("at [[Sefa]].") === "at Sefa.");
       ok("rich escapes text but keeps links", rich("<b> [[X]]") === '&lt;b&gt; <i class="lk" data-l="X">X</i>');
