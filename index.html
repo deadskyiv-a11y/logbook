@@ -2314,12 +2314,21 @@ html[data-mode=dark] .pmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg
       $("lReset").textContent = "Password reset email sent. Check your inbox.";
     };
     let session = null;
+    // ?write (from the Home Screen widget) opens a new entry straight away.
+    // The flag is cleared from the address so a reload lands on the feed.
+    function openFromLink() {
+      const q = new URLSearchParams(location.search);
+      if (!q.has("write")) return;
+      q.delete("write");
+      history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+      if (loaded && $("compose").style.display !== "block") openCompose(null, null, true);
+    }
     function setSession(s) {
       if (s && s.user && s.user.email !== OWNER_EMAIL) { db.auth.signOut(); s = null; }
       const was = !!session; session = s;
       $("boot").hidden = true;
       $("login").hidden = !!s; $("app").hidden = !s;
-      if (s && !was) { applyTheme(); load(); }
+      if (s && !was) { applyTheme(); load().then(openFromLink); }
       if (!s) { rows = []; photos = new Map(); $("lPass").value = ""; $("lGo").textContent = "Sign in"; $("lGo").disabled = true; }
     }
     db.auth.getSession().then(({ data }) => setSession(data.session));
